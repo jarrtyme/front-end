@@ -1,3 +1,15 @@
+# 页面路由
+
+| 地址 | 入口 | 访问条件 |
+| --- | --- | --- |
+| /jok/YM_ABCDEFGHIJKLMNOPQR | [home.js](home.js) | 公开，页面须已发布且启用 |
+| /login、/register | [index.js](index.js) | 公开 |
+| /admin/dashboard | [layout.js](layout.js) | 登录后查看个人站点 |
+| /admin/pages/:id/edit | [layout.js](layout.js) | 登录后编辑本人页面 |
+| /admin/users、/admin/menu-permission、/admin/platform | [layout.js](layout.js) | 管理员或超级管理员，另检查菜单权限 |
+
+Vue 路由中的 :id 表示页面编号。业务 API 将 ID 放进 POST 请求体。未登录访问后台会跳转登录页，保留原地址供登录后返回。
+
 # 路由 Keep-Alive 配置说明
 
 ## 功能说明
