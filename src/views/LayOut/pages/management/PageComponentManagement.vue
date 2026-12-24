@@ -439,7 +439,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Plus,
@@ -772,6 +772,7 @@ const handleDialogClose = () => {
   }
   currentItemIndex.value = -1
   selectedMedia.value = null
+
 }
 
 // 添加组件项

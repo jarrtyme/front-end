@@ -83,7 +83,7 @@
               </el-button>
             </div>
 
-            <div class="menu-group" v-for="group in menuGroups" :key="group.key">
+            <div class="menu-group" v-for="group in menuItems" :key="group.key">
               <div class="group-header">
                 <div class="group-title">
                   <span>{{ group.label }}</span>
@@ -260,7 +260,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, ArrowDown } from '@element-plus/icons-vue'
 import { isEqual } from 'lodash-es'
 import { getUserList } from '@/api/user'
-import { getRoleTagType, getRoleLabel, isSuperAdmin, ROLES } from '@/config/role'
+import { getRoleTagType, getRoleLabel, isSuperAdmin } from '@/config/role'
 import {
   getAllMenuItems,
   getUserMenuPermissions,
@@ -325,9 +325,7 @@ const filteredUsers = computed(() => {
   )
 })
 
-const menuGroups = computed(() => menuItems.value)
 
-const isUsingDefault = computed(() => permissionMode.value === 'default')
 const currentModeLabel = computed(() => {
   if (permissionMode.value === 'default') return '默认权限'
   if (permissionMode.value === 'template') return '模板权限'
@@ -380,7 +378,7 @@ const loadUsers = async () => {
     userLoading.value = true
     const response = await getUserList({ page: 1, limit: 200 })
     if (response.code === 200 && response.data) {
-      userList.value = response.data.users || response.data.list || []
+      userList.value = response.data.users
     }
   } catch (error) {
     console.error('加载用户列表失败:', error)

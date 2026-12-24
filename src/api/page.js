@@ -6,14 +6,13 @@ import { post } from '@/utils/request'
  * @param {Object} data - 页面数据
  * @param {string} data.name - 页面名称
  * @param {string} data.description - 页面描述
- * @param {Array} data.componentIds - 组件ID数组
  * @param {number} data.order - 排序顺序
  * @param {boolean} data.isActive - 是否启用
  * @param {boolean} data.isPublished - 是否发布
  * @returns {Promise}
  */
 export function createPage(data) {
-  return post('/page/create', data)
+  return post('/pages', { ...data, action: 'create' })
 }
 
 /**
@@ -27,7 +26,7 @@ export function createPage(data) {
  * @returns {Promise}
  */
 export function getPageList(params) {
-  return post('/page/list', params)
+  return post('/pages', { ...params, action: 'list' })
 }
 
 /**
@@ -36,7 +35,7 @@ export function getPageList(params) {
  * @returns {Promise}
  */
 export function getPageById(id) {
-  return post('/page/findById', { id })
+  return post('/pages', { id, action: 'detail' })
 }
 
 /**
@@ -46,7 +45,7 @@ export function getPageById(id) {
  * @returns {Promise}
  */
 export function updatePage(id, data) {
-  return post('/page/update', { id, ...data })
+  return post('/pages', { ...data, id, action: 'update' })
 }
 
 /**
@@ -55,7 +54,7 @@ export function updatePage(id, data) {
  * @returns {Promise}
  */
 export function deletePage(id) {
-  return post('/page/remove', { id })
+  return post('/pages', { id, action: 'delete' })
 }
 
 /**
@@ -64,7 +63,7 @@ export function deletePage(id) {
  * @returns {Promise}
  */
 export function deletePages(ids) {
-  return post('/page/remove', { ids })
+  return post('/pages', { ids, action: 'batchDelete' })
 }
 
 /**
@@ -76,14 +75,14 @@ export function deletePages(ids) {
  * @returns {Promise}
  */
 export function getPublicPageList(params = {}) {
-  return post('/page/public/list', params)
+  return post('/public/pages', { ...params, action: 'list' })
 }
 
 /**
- * 根据ID或名称查询单个已发布的页面（公开访问，无需鉴权）
- * @param {string} id - 页面ID（MongoDB ObjectId）或页面名称
+ * 按编号或账号首页查询已发布页面（公开访问，无需鉴权）
+ * @param {string} id - 页面ID（YM_ 加 18 位大写字母）或 home
  * @returns {Promise}
  */
-export function getPublicPageById(id) {
-  return post('/page/public/findById', { id })
+export function getPublicPageById(id, ownerId) {
+  return post('/public/pages', { ownerId, id, action: 'detail' })
 }

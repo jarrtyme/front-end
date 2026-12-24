@@ -4,14 +4,14 @@ import { post } from '@/utils/request'
  * 获取当前用户的菜单权限
  */
 export function getMyMenuPermissions() {
-  return post('/menu-permission/my')
+  return post('/me', { action: 'permissions' })
 }
 
 /**
  * 获取所有菜单项配置
  */
 export function getAllMenuItems() {
-  return post('/menu-permission/menus')
+  return post('/menus', { action: 'list' })
 }
 
 /**
@@ -24,7 +24,7 @@ export function updateUserMenuPermissions(userId, menuPermissions, mode) {
   if (mode) {
     payload.mode = mode
   }
-  return post(`/menu-permission/user/${userId}`, payload)
+  return post('/users', { ...payload, userId, action: 'setPermissions' })
 }
 
 /**
@@ -32,7 +32,7 @@ export function updateUserMenuPermissions(userId, menuPermissions, mode) {
  * @param {string} userId - 用户ID
  */
 export function getUserMenuPermissions(userId) {
-  return post(`/menu-permission/user/${userId}/get`)
+  return post('/users', { userId, action: 'getPermissions' })
 }
 
 /**
@@ -41,7 +41,7 @@ export function getUserMenuPermissions(userId) {
  * @param {number} vipLevel - VIP等级
  */
 export function updateUserVipLevel(userId, vipLevel) {
-  return post(`/menu-permission/user/${userId}/vip-level`, { vipLevel })
+  return post('/users', { vipLevel, userId, action: 'setVipLevel' })
 }
 
 /**
@@ -49,14 +49,14 @@ export function updateUserVipLevel(userId, vipLevel) {
  * @param {Object} data - 模板数据
  */
 export function createMenuTemplate(data) {
-  return post('/menu-permission/template/create', data)
+  return post('/permission-templates', { ...data, action: 'create' })
 }
 
 /**
  * 获取菜单模板列表
  */
 export function getMenuTemplateList() {
-  return post('/menu-permission/template/list')
+  return post('/permission-templates', { action: 'list' })
 }
 
 /**
@@ -65,7 +65,7 @@ export function getMenuTemplateList() {
  * @param {Object} data - 更新数据
  */
 export function updateMenuTemplate(templateId, data) {
-  return post(`/menu-permission/template/${templateId}/update`, data)
+  return post('/permission-templates', { ...data, templateId, action: 'update' })
 }
 
 /**
@@ -73,7 +73,7 @@ export function updateMenuTemplate(templateId, data) {
  * @param {string} templateId - 模板ID
  */
 export function deleteMenuTemplate(templateId) {
-  return post(`/menu-permission/template/${templateId}/delete`)
+  return post('/permission-templates', { templateId, action: 'delete' })
 }
 
 /**
@@ -82,5 +82,5 @@ export function deleteMenuTemplate(templateId) {
  * @param {Array<string>} userIds - 用户ID列表
  */
 export function applyMenuTemplate(templateId, userIds) {
-  return post(`/menu-permission/template/${templateId}/apply`, { userIds })
+  return post('/permission-templates', { userIds, templateId, action: 'assign' })
 }

@@ -157,25 +157,23 @@ const loadStats = async () => {
     const [userRes, clothingRes, imageRes, statsRes] = await Promise.allSettled([
       getUserList({ page: 1, limit: 1 }),
       findClothing({ page: 1, limit: 1 }),
-      getFileList(),
+      getFileList({ limit: 1 }),
       getClothingStats()
     ])
 
     // 用户总数
     if (userRes.status === 'fulfilled' && userRes.value.code === 200) {
-      stats.value.userCount = userRes.value.data?.total || userRes.value.data?.count || 0
+      stats.value.userCount = userRes.value.data.total
     }
 
     // 服装数量
     if (clothingRes.status === 'fulfilled' && clothingRes.value.code === 200) {
-      stats.value.clothingCount =
-        clothingRes.value.data?.total || clothingRes.value.data?.count || 0
+      stats.value.clothingCount = clothingRes.value.data.pagination.total
     }
 
     // 上传文件数量
     if (imageRes.status === 'fulfilled' && imageRes.value.code === 200) {
-      stats.value.uploadCount =
-        imageRes.value.data?.count || imageRes.value.data?.images?.length || 0
+      stats.value.uploadCount = imageRes.value.data.total
     }
 
     // 订单数量（暂时使用服装统计）

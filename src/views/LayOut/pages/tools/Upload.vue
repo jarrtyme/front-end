@@ -56,6 +56,7 @@
         @add-to-media-library="handleAddToMediaLibrary"
         @delete="handleDelete"
         @open-description-dialog="handleOpenDescriptionDialog"
+        @edit-markdown="handleEditMarkdown"
       />
     </el-card>
 
@@ -89,6 +90,24 @@
       @confirm="confirmBatchAddDescription"
       @close="handleBatchDescriptionDialogClose"
     />
+
+    <!-- Markdown 编辑对话框 -->
+    <ModernDialog
+      v-model="markdownEditorVisible"
+      title="编辑 Markdown 文件"
+      width="90%"
+      :close-on-click-modal="false"
+      @close="handleMarkdownEditorClose"
+    >
+      <MarkdownEditor
+        v-if="markdownEditorVisible && currentMarkdownFile"
+        :src="getMarkdownFileUrl(currentMarkdownFile)"
+        :editable="true"
+        :height="'70vh'"
+        initial-view-mode="split"
+        @save="handleMarkdownSave"
+      />
+    </ModernDialog>
   </div>
 </template>
 
@@ -96,15 +115,11 @@
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
-import { useUserStore } from '@/stores/user'
 import { getFileList, deleteFile, deleteFiles } from '@/api/upload'
 import {
   createMedia,
   deleteMedia,
   deleteMedias,
-  addDescription,
-  removeDescription,
-  updateDescription,
   saveDescriptions,
   batchAddDescription,
   batchCreateMedia
@@ -116,6 +131,8 @@ import FileListTable from './components/FileListTable.vue'
 import { getFileTypeFromName, FILE_TYPES } from '@/config/fileType'
 import DescriptionDialog from './components/DescriptionDialog.vue'
 import VideoPreviewDialog from './components/VideoPreviewDialog.vue'
+import MarkdownEditor from '@/components/MarkdownEditor.vue'
+import ModernDialog from '@/components/ModernDialog.vue'
 import logger from '@/utils/logger'
 
 defineOptions({
@@ -123,7 +140,6 @@ defineOptions({
 })
 
 const fileUploadRef = ref(null)
-const userStore = useUserStore()
 const loading = ref(false)
 
 // 文件列表
@@ -166,6 +182,10 @@ const batchDescriptionDialogVisible = ref(false)
 const batchDescriptionLoading = ref(false)
 const batchDescriptions = ref([{ text: '' }])
 
+// Markdown 编辑相关
+const markdownEditorVisible = ref(false)
+const currentMarkdownFile = ref(null)
+
 // 加载文件列表
 const loadFileList = async () => {
   loading.value = true
@@ -189,7 +209,7 @@ const loadFileList = async () => {
 
     // 处理文件列表
     if (fileResponse.code === 200 && fileResponse.data) {
-      const files = fileResponse.data.files || fileResponse.data.list || []
+      const files = fileResponse.data.list
 
       // 后端已经在每个文件对象中包含了 isAddedToLibrary、mediaId、descriptions 等字段
       // 直接使用即可，不需要再做路径匹配
@@ -883,6 +903,41 @@ const confirmBatchAddDescription = async descriptions => {
   } finally {
     batchDescriptionLoading.value = false
   }
+}
+
+// 编辑 Markdown 文件
+const handleEditMarkdown = row => {
+  currentMarkdownFile.value = row
+  markdownEditorVisible.value = true
+}
+
+// 关闭 Markdown 编辑器
+const handleMarkdownEditorClose = () => {
+  markdownEditorVisible.value = false
+  currentMarkdownFile.value = null
+}
+
+// 获取 Markdown 文件 URL
+const getMarkdownFileUrl = file => {
+  if (!file) return ''
+  // 优先使用 path，如果没有则使用 url
+  let url = file.path || file.url || ''
+  // 如果 url 不是完整 URL，需要添加 API 前缀
+  if (url && !url.startsWith('http://') && !url.startsWith('https://')) {
+    const baseUrl = import.meta.env.VITE_API_PREFIX || '/api'
+    if (baseUrl.startsWith('http')) {
+      return `${baseUrl}${url}`
+    }
+    return `${window.location.protocol}//${window.location.host}${baseUrl}${url}`
+  }
+  return url
+}
+
+// Markdown 保存成功
+const handleMarkdownSave = () => {
+  ElMessage.success('Markdown 文件保存成功')
+  // 刷新文件列表
+  loadFileList()
 }
 </script>
 

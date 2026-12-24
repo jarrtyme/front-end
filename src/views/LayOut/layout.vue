@@ -1,9 +1,20 @@
 <template>
   <div class="apple-layout">
     <!-- 顶部导航栏 -->
-    <header class="apple-header" :class="{ 'header-scrolled': isScrolled }">
+    <header
+      v-if="route.name !== 'PageStudio'"
+      class="apple-header"
+      :class="{ 'header-scrolled': isScrolled }"
+    >
       <nav class="nav-container">
-        <ul class="nav-menu">
+        <button
+          class="mobile-nav"
+          @click="toggleDropdown('navigation')"
+          :aria-expanded="activeDropdown === 'navigation'"
+        >
+          {{ route.meta.title }}<el-icon><ArrowDown /></el-icon>
+        </button>
+        <ul class="nav-menu" :class="{ expanded: activeDropdown === 'navigation' }">
           <li
             v-for="menu in menuItems"
             :key="menu.key"
@@ -49,7 +60,7 @@
             </div>
             <div class="user-dropdown" :class="{ show: showUserDropdown }" @click.stop>
               <div class="user-info">
-                <div class="user-name">{{ userStore.userName || '管理员' }}</div>
+                <div class="user-name">{{ userStore.userName || '用户' }}</div>
                 <div class="user-email">{{ userStore.userInfo?.email || '' }}</div>
               </div>
               <div class="user-dropdown-divider"></div>
@@ -86,19 +97,8 @@
 </template>
 
 <script setup>
-import { User, Setting, SwitchButton } from '@element-plus/icons-vue'
-import { useSrcean } from '@/hooks/useSrcean'
-const { scale } = useSrcean()
-
-watch(
-  scale,
-  value => {
-    if (document?.body) {
-      document.body.style.zoom = value
-    }
-  },
-  { immediate: true }
-)
+import { User, Setting, SwitchButton, ArrowDown } from '@element-plus/icons-vue'
+import { isAdmin } from '@/config/role'
 
 defineOptions({
   name: 'AdminLayout'
@@ -119,115 +119,36 @@ const isOverlayVisible = computed(() => {
   return activeDropdown.value !== '' || showUserDropdown.value
 })
 
-// 所有菜单项配置（完整列表）
-const allMenuItems = [
-  // {
-  //   key: 'dashboard',
-  //   label: '仪表盘',
-  //   path: '/admin/dashboard',
-  //   children: []
-  // },
-  {
-    key: 'management',
-    label: '管理',
-    path: '/admin',
-    children: [
-      {
-        key: 'users',
-        label: '用户管理',
-        path: '/admin/users',
-        description: '管理系统用户和权限'
-      },
-      {
-        key: 'clothing',
-        label: '服装管理',
-        path: '/admin/clothing',
-        description: '管理服装信息和库存'
-      },
-      {
-        key: 'page-components',
-        label: '组件管理',
-        path: '/admin/page-components',
-        description: '管理页面组件，包含媒体和描述'
-      },
-      {
-        key: 'pages',
-        label: '页面管理',
-        path: '/admin/pages',
-        description: '管理页面配置，组合多个组件'
-      },
-      {
-        key: 'menu-permission',
-        label: '权限管理',
-        path: '/admin/menu-permission',
-        description: '可视化配置用户菜单权限与模板'
-      }
-    ]
-  },
-  {
-    key: 'tools',
-    label: '工具',
-    path: '/admin',
-    children: [
-      {
-        key: 'upload',
-        label: '文件管理',
-        path: '/admin/upload',
-        description: '上传和管理文件，支持媒体库描述管理'
-      }
-    ]
-  },
-  {
-    key: 'settings',
-    label: '设置',
-    path: '/admin/settings',
-    children: []
-  }
-]
-
-// 根据权限过滤后的菜单项
 const menuItems = computed(() => {
-  return allMenuItems
-    .map(menu => {
-      // 检查主菜单是否有权限
-      if (!userStore.hasMenuPermission(menu.key)) {
-        return null
-      }
-
-      // 如果有子菜单，过滤子菜单
-      if (menu.children && menu.children.length > 0) {
-        const filteredChildren = menu.children.filter(child =>
-          userStore.hasMenuPermission(child.key)
-        )
-
-        // 如果过滤后没有子菜单，返回null
-        if (filteredChildren.length === 0) {
-          return null
-        }
-
-        // 返回过滤后的菜单项
-        return {
-          ...menu,
-          children: filteredChildren
-        }
-      }
-
-      // 没有子菜单，直接返回
-      return menu
-    })
-    .filter(menu => menu !== null)
-})
-
-// 当前激活的菜单
-const activeMenu = computed(() => {
-  const path = route.path
-  for (const menu of menuItems.value) {
-    if (path.startsWith(menu.path)) {
-      return menu.key
-    }
+  const items = [
+    { key: 'dashboard', label: '我的站点', path: '/admin/dashboard' },
+    { key: 'pages', label: '我的页面', path: '/admin/pages' },
+    { key: 'content', label: '我的内容', path: '/admin/content' },
+    { key: 'page-components', label: '组件库', path: '/admin/page-components' },
+    { key: 'upload', label: '我的素材', path: '/admin/upload' },
+    { key: 'settings', label: '站点设置', path: '/admin/settings' }
+  ]
+  if (userStore.hasMenuPermission('clothing')) {
+    items.push({ key: 'clothing', label: '服装管理', path: '/admin/clothing' })
   }
-  return ''
+  if (isAdmin(userStore.userRole)) {
+    const children = [
+      { key: 'dashboard', label: '平台概览', path: '/admin/platform' },
+      { key: 'users', label: '用户管理', path: '/admin/users' },
+      { key: 'menu-permission', label: '权限管理', path: '/admin/menu-permission' }
+    ].filter(child => userStore.hasMenuPermission(child.key))
+    if (children.length) items.push({ key: 'platform', label: '平台管理', children })
+  }
+  return items
 })
+const activeMenu = computed(
+  () =>
+    menuItems.value.find(
+      menu =>
+        menu.children?.some(child => child.path === route.path) ||
+        (menu.path && (route.path === menu.path || route.path.startsWith(menu.path + '/')))
+    )?.key
+)
 
 const toggleDropdown = key => {
   if (activeDropdown.value === key) {
@@ -309,7 +230,7 @@ onMounted(() => {
   })
 
   // 加载菜单权限
-  if (userStore.isLoggedIn) {
+  if (userStore.isLoggedIn && route.name !== 'AdminDashboard' && !route.meta.menuKey) {
     userStore.loadMenuPermissions()
   }
 })
@@ -370,11 +291,12 @@ onMounted(() => {
 }
 
 .nav-item {
-  margin: 0 8px;
+  margin: 0 4px;
 
   &.active {
     .nav-link {
-      color: #1d1d1f;
+      color: #0066cc;
+      font-weight: 650;
     }
   }
 }
@@ -571,5 +493,85 @@ onMounted(() => {
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
+}
+.mobile-nav {
+  display: none;
+}
+.apple-header {
+  background: #ffffffd9;
+  border-bottom: 1px solid #00000010;
+}
+.nav-container :deep(.el-avatar) {
+  background: #1d1d1f;
+  color: white;
+  font-size: 13px;
+  text-transform: uppercase;
+}
+@media (max-width: 850px) {
+  .nav-container {
+    padding: 0 20px;
+    height: 50px;
+  }
+  .mobile-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: none;
+    border: 0;
+    font: inherit;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    color: #1d1d1f;
+    min-height: 44px;
+  }
+  .mobile-nav .el-icon {
+    font-size: 13px;
+  }
+  .nav-menu {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: white;
+    max-height: 75dvh;
+    overflow: auto;
+    padding: 8px 22px 24px;
+  }
+  .nav-menu.expanded {
+    display: block;
+  }
+  .nav-item {
+    margin: 0;
+  }
+  .nav-link {
+    font-size: 18px;
+    padding: 0;
+  }
+  .nav-item:has(.dropdown-menu) .nav-link {
+    display: none;
+  }
+  .dropdown-menu {
+    position: static;
+    visibility: visible;
+    pointer-events: auto;
+    opacity: 1;
+    transform: none;
+    width: auto;
+    box-shadow: none;
+  }
+  .dropdown-content {
+    padding: 0;
+  }
+  .dropdown-item {
+    padding: 8px 0;
+  }
+  .dropdown-item-desc {
+    display: none;
+  }
+  .dropdown-item-title {
+    font-size: 18px;
+  }
 }
 </style>

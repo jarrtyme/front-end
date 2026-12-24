@@ -11,7 +11,7 @@ import { post } from '@/utils/request'
  * @returns {Promise}
  */
 export function register(data) {
-  return post('/auth/register', data)
+  return post('/users', { ...data, action: 'register' })
 }
 
 /**
@@ -22,7 +22,7 @@ export function register(data) {
  * @returns {Promise}
  */
 export function login(data) {
-  return post('/auth/login', data)
+  return post('/sessions', { ...data, action: 'login' })
 }
 
 /**
@@ -30,7 +30,7 @@ export function login(data) {
  * @returns {Promise}
  */
 export function getUserInfo() {
-  return post('/auth/profile')
+  return post('/me', { action: 'profile' })
 }
 
 /**
@@ -38,7 +38,7 @@ export function getUserInfo() {
  * @returns {Promise}
  */
 export function verifyToken() {
-  return post('/auth/verify')
+  return post('/sessions', { action: 'verify' })
 }
 
 /**
@@ -49,7 +49,7 @@ export function verifyToken() {
  * @returns {Promise}
  */
 export function updateUserInfo(data) {
-  return post('/auth/update', data)
+  return post('/me', { ...data, action: 'update' })
 }
 
 /**
@@ -60,5 +60,5 @@ export function updateUserInfo(data) {
  * @returns {Promise}
  */
 export function changePassword(data) {
-  return post('/auth/change-password', data)
+  return post('/me', { ...data, action: 'changePassword' })
 }

@@ -26,17 +26,14 @@ defineOptions({
 const router = useRouter()
 const route = useRoute()
 
-const isHomePage = computed(() => {
-  // 根目录（/）或 /pageid/home 都视为首页
-  return route.name === 'Home' || (route.name === 'PageDetail' && route.params.id === 'home')
-})
+const isHomePage = computed(() => route.name === 'Home')
 
 const goBack = () => {
   // 检查是否有历史记录可以返回
   // window.history.length <= 1 表示只有当前页面，没有历史记录
   if (window.history.length <= 1) {
     // 没有历史记录，跳转到首页
-    router.push({ name: 'Home' })
+    router.push({ name: 'Home', query: { ownerId: route.query.ownerId } })
   } else {
     // 有历史记录，返回上一页
     router.back()

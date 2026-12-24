@@ -7,6 +7,7 @@ import { fileURLToPath, URL } from 'node:url'
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  define: { 'import.meta.env.VITE_API_PREFIX': JSON.stringify(process.env.VITE_API_PREFIX || '/api') },
   base: '/', // 使用绝对根路径，避免部署在子路由刷新时静态资源 404
   plugins: [
     vue(),
@@ -59,8 +60,7 @@ export default defineConfig({
       '/api': {
         // 使用环境变量配置代理目标，开发环境代理到本地后端
         target: process.env.VITE_API_BASE_URL || 'http://localhost:3000',
-        changeOrigin: true,
-        rewrite: path => path.replace(/^\/api/, ''),
+        changeOrigin: false,
         secure: false, // 允许 HTTPS 请求代理到 HTTP 服务器（开发环境）
         ws: true // 支持 WebSocket
       }

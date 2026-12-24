@@ -11,10 +11,10 @@
   >
     <el-carousel
       ref="carouselRef"
-      :interval="4000"
+      :interval="interval"
       type=""
-      height="400px"
-      :autoplay="!isDragging"
+      :height="height + 'px'"
+      :autoplay="autoplay && !isDragging"
       arrow="never"
       indicator-position="none"
       :loop="false"
@@ -32,7 +32,7 @@
           <VideoPlayer
             v-else-if="isVideo(item)"
             :src="item.url || item"
-            height="400px"
+            :height="height + 'px'"
             :muted="true"
             :loop="true"
             :autoplay="true"
@@ -79,6 +79,9 @@ import { isImage, isVideo } from '@/composables/useMediaType'
 import { handleItemClick as handleItemClickUtil } from '@/utils/linkHandler'
 
 const props = defineProps({
+  autoplay: { type: Boolean, default: true },
+  interval: { type: Number, default: 4000 },
+  height: { type: Number, default: 400 },
   // 轮播图数据，可以是数字数组、图片URL数组或对象数组
   items: {
     type: Array,

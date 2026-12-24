@@ -1,5 +1,14 @@
 <template>
-  <div ref="containerRef" class="markdown-preview-container">
+  <!-- 如果可编辑，使用编辑器组件 -->
+  <MarkdownEditor
+    v-if="editable"
+    :src="src"
+    :height="height"
+    :editable="true"
+    :initial-view-mode="'split'"
+  />
+  <!-- 否则使用预览组件 -->
+  <div v-else ref="containerRef" class="markdown-preview-container">
     <div v-if="loading" class="loading-wrapper">
       <el-icon class="is-loading"><Loading /></el-icon>
       <span>加载中...</span>
@@ -14,10 +23,12 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import DOMPurify from 'dompurify'
 import { marked } from 'marked'
 import hljs from 'highlight.js'
 import 'highlight.js/styles/github-dark.css'
 import { Loading, WarningFilled } from '@element-plus/icons-vue'
+import MarkdownEditor from './MarkdownEditor.vue'
 
 const props = defineProps({
   // Markdown 文件 URL
@@ -34,6 +45,11 @@ const props = defineProps({
   maxHeight: {
     type: String,
     default: 'none'
+  },
+  // 是否可编辑
+  editable: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -64,7 +80,7 @@ marked.setOptions({
 const renderedMarkdown = computed(() => {
   if (!markdownContent.value) return ''
   try {
-    return marked.parse(markdownContent.value)
+    return DOMPurify.sanitize(marked.parse(markdownContent.value))
   } catch (err) {
     console.error('Markdown parse error:', err)
     return `<pre>${err.message}</pre>`

@@ -3,7 +3,7 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <span>系统设置</span>
+          <span>站点设置</span>
         </div>
       </template>
 
@@ -41,27 +41,6 @@
           </el-form>
         </el-tab-pane>
 
-        <el-tab-pane label="安全设置" name="security">
-          <el-form :model="securitySettings" label-width="150px" style="max-width: 600px">
-            <el-form-item label="允许注册">
-              <el-switch v-model="securitySettings.allowRegister" />
-            </el-form-item>
-            <el-form-item label="需要邮箱验证">
-              <el-switch v-model="securitySettings.requireEmailVerify" />
-            </el-form-item>
-            <el-form-item label="密码最小长度">
-              <el-input-number v-model="securitySettings.minPasswordLength" :min="6" :max="20" />
-            </el-form-item>
-            <el-form-item label="会话超时时间（分钟）">
-              <el-input-number v-model="securitySettings.sessionTimeout" :min="5" :max="1440" />
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" @click="saveSecuritySettings">保存设置</el-button>
-              <el-button @click="resetSecuritySettings">重置</el-button>
-            </el-form-item>
-          </el-form>
-        </el-tab-pane>
-
         <el-tab-pane label="通知设置" name="notification">
           <el-form :model="notificationSettings" label-width="150px" style="max-width: 600px">
             <el-form-item label="邮件通知">
@@ -82,7 +61,7 @@
 
         <el-tab-pane label="关于系统" name="about">
           <el-descriptions :column="1" border>
-            <el-descriptions-item label="系统名称">后台管理系统</el-descriptions-item>
+            <el-descriptions-item label="系统名称">我的站点</el-descriptions-item>
             <el-descriptions-item label="版本号">v1.0.0</el-descriptions-item>
             <el-descriptions-item label="开发框架">Vue 3 + Element Plus</el-descriptions-item>
             <el-descriptions-item label="构建工具">Vite</el-descriptions-item>
@@ -101,8 +80,6 @@ import FileUpload from '@/components/FileUpload.vue'
 import {
   getBasicSettings,
   updateBasicSettings,
-  getSecuritySettings,
-  updateSecuritySettings,
   getNotificationSettings,
   updateNotificationSettings
 } from '@/api/settings'
@@ -116,17 +93,9 @@ const loading = ref(false)
 
 // 基本设置
 const basicSettings = reactive({
-  siteName: '后台管理系统',
-  siteDescription: '这是一个功能完善的后台管理系统',
+  siteName: '我的站点',
+  siteDescription: '',
   logo: ''
-})
-
-// 安全设置
-const securitySettings = reactive({
-  allowRegister: true,
-  requireEmailVerify: false,
-  minPasswordLength: 6,
-  sessionTimeout: 30
 })
 
 // 通知设置
@@ -141,14 +110,6 @@ const originalBasicSettings = reactive({
   siteName: '',
   siteDescription: '',
   logo: ''
-})
-
-// 保存安全设置的原始值（用于重置）
-const originalSecuritySettings = reactive({
-  allowRegister: true,
-  requireEmailVerify: false,
-  minPasswordLength: 6,
-  sessionTimeout: 30
 })
 
 // 保存通知设置的原始值（用于重置）
@@ -175,23 +136,6 @@ const loadBasicSettings = async () => {
   }
 }
 
-// 加载安全设置
-const loadSecuritySettings = async () => {
-  try {
-    loading.value = true
-    const response = await getSecuritySettings()
-    if (response.code === 200 && response.data) {
-      Object.assign(securitySettings, response.data)
-      Object.assign(originalSecuritySettings, response.data)
-    }
-  } catch (error) {
-    console.error('加载安全设置失败:', error)
-    ElMessage.error('加载安全设置失败')
-  } finally {
-    loading.value = false
-  }
-}
-
 // 加载通知设置
 const loadNotificationSettings = async () => {
   try {
@@ -212,7 +156,6 @@ const loadNotificationSettings = async () => {
 // 组件挂载时加载所有设置
 onMounted(() => {
   loadBasicSettings()
-  loadSecuritySettings()
   loadNotificationSettings()
 })
 
@@ -244,27 +187,6 @@ const saveBasicSettings = async () => {
 
 const resetBasicSettings = () => {
   Object.assign(basicSettings, originalBasicSettings)
-  ElMessage.info('已重置为原始值')
-}
-
-const saveSecuritySettings = async () => {
-  try {
-    loading.value = true
-    const response = await updateSecuritySettings(securitySettings)
-    if (response.code === 200) {
-      Object.assign(originalSecuritySettings, securitySettings)
-      ElMessage.success('安全设置已保存')
-    }
-  } catch (error) {
-    console.error('保存安全设置失败:', error)
-    ElMessage.error(error.message || '保存安全设置失败')
-  } finally {
-    loading.value = false
-  }
-}
-
-const resetSecuritySettings = () => {
-  Object.assign(securitySettings, originalSecuritySettings)
   ElMessage.info('已重置为原始值')
 }
 

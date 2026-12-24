@@ -6,7 +6,7 @@ import { post } from '@/utils/request'
  * @returns {Promise}
  */
 export function getBasicSettings() {
-  return post('/settings/getBasic', {})
+  return post('/settings', { action: 'getBasic' })
 }
 
 /**
@@ -18,7 +18,7 @@ export function getBasicSettings() {
  * @returns {Promise}
  */
 export function updateBasicSettings(data) {
-  return post('/settings/updateBasic', data)
+  return post('/settings', { ...data, action: 'updateBasic' })
 }
 
 /**
@@ -26,7 +26,7 @@ export function updateBasicSettings(data) {
  * @returns {Promise}
  */
 export function getSecuritySettings() {
-  return post('/settings/getSecurity', {})
+  return post('/settings', { action: 'getSecurity' })
 }
 
 /**
@@ -39,7 +39,7 @@ export function getSecuritySettings() {
  * @returns {Promise}
  */
 export function updateSecuritySettings(data) {
-  return post('/settings/updateSecurity', data)
+  return post('/settings', { ...data, action: 'updateSecurity' })
 }
 
 /**
@@ -47,7 +47,7 @@ export function updateSecuritySettings(data) {
  * @returns {Promise}
  */
 export function getNotificationSettings() {
-  return post('/settings/getNotification', {})
+  return post('/settings', { action: 'getNotification' })
 }
 
 /**
@@ -59,13 +59,5 @@ export function getNotificationSettings() {
  * @returns {Promise}
  */
 export function updateNotificationSettings(data) {
-  return post('/settings/updateNotification', data)
-}
-
-/**
- * 获取所有设置
- * @returns {Promise}
- */
-export function getAllSettings() {
-  return post('/settings/getAll', {})
+  return post('/settings', { ...data, action: 'updateNotification' })
 }

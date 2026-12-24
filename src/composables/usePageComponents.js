@@ -61,8 +61,8 @@ export function getComponentItemsData(component) {
     }
   })
 
-  // 随机排列 items
-  return shuffleArray(items)
+  // 编辑器中的素材顺序由用户指定。
+  return component.instanceId ? items : shuffleArray(items)
 }
 
 /**
@@ -194,6 +194,19 @@ export function getMarkdownMaxHeight(component) {
 }
 
 /**
+ * 获取 Markdown 是否可编辑
+ * @param {Object} component - 组件对象
+ * @returns {boolean} 是否可编辑
+ */
+export function getMarkdownEditable(component) {
+  return component?.config?.editable !== undefined
+    ? component.config.editable
+    : component?.editable !== undefined
+      ? component.editable
+      : false // 默认不可编辑
+}
+
+/**
  * 组件过滤器 Composable
  * 根据 componentsList 返回排序和过滤后的组件
  * @param {import('vue').Ref<Array>} componentsList - 组件列表的响应式引用
@@ -265,6 +278,7 @@ export function usePageComponents(componentsList) {
     getMarkdownSrc,
     getMarkdownHeight,
     getMarkdownMaxHeight,
+    getMarkdownEditable,
     // 计算属性
     ...filters
   }

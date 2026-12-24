@@ -35,6 +35,15 @@
             </div>
           </div>
 
+          <el-button
+            v-else-if="isMarkdownFile(row.name)"
+            type="primary"
+            link
+            :icon="Edit"
+            @click="handleEditMarkdown(row)"
+          >
+            编辑
+          </el-button>
           <el-button v-else type="primary" link :icon="Download" @click="handleDownload(row)">
             下载
           </el-button>
@@ -83,8 +92,18 @@
           {{ row.uploadTime ? new Date(row.uploadTime).toLocaleString('zh-CN') : '-' }}
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="200" fixed="right">
+      <el-table-column label="操作" width="250" fixed="right">
         <template #default="{ row }">
+          <el-button
+            v-if="isMarkdownFile(row.name)"
+            type="primary"
+            link
+            size="small"
+            :icon="Edit"
+            @click="handleEditMarkdown(row)"
+          >
+            编辑
+          </el-button>
           <el-button
             v-if="!row.isAddedToLibrary"
             type="success"
@@ -115,18 +134,17 @@
 </template>
 
 <script setup>
-import { Download, VideoPlay, Plus } from '@element-plus/icons-vue'
+import { Download, VideoPlay, Plus, Edit } from '@element-plus/icons-vue'
 import {
   isImageFile,
   isVideoFile,
   getFileTypeFromName,
   getFileTypeTag,
-  getFileTypeName,
-  FILE_TYPES
+  getFileTypeName
 } from '@/config/fileType'
 import { getPageSizeOptions } from '@/config/pagination'
 
-const props = defineProps({
+defineProps({
   fileList: {
     type: Array,
     default: () => []
@@ -149,7 +167,8 @@ const emit = defineEmits([
   'download',
   'add-to-media-library',
   'delete',
-  'open-description-dialog'
+  'open-description-dialog',
+  'edit-markdown'
 ])
 
 // 工具函数
@@ -159,6 +178,12 @@ const isImage = filename => {
 
 const isVideo = filename => {
   return isVideoFile(filename)
+}
+
+const isMarkdownFile = filename => {
+  if (!filename) return false
+  const lowerName = filename.toLowerCase()
+  return lowerName.endsWith('.md') || lowerName.endsWith('.markdown')
 }
 
 const getImageUrl = url => {
@@ -227,6 +252,10 @@ const handleDelete = row => {
 
 const handleOpenDescriptionDialog = row => {
   emit('open-description-dialog', row)
+}
+
+const handleEditMarkdown = row => {
+  emit('edit-markdown', row)
 }
 </script>
 

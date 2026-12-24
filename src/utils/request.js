@@ -41,36 +41,6 @@ function getRequestUrl(url) {
 }
 
 /**
- * 检查 token 是否即将过期
- * @param {string} token - JWT token（有效期15天）
- * @param {number} thresholdSeconds - 过期阈值（秒），默认1小时，当token剩余时间小于此值时触发刷新
- * @returns {boolean} - 是否即将过期
- */
-function isTokenExpiringSoon(token, thresholdSeconds = 3600) {
-  if (!token) return false
-
-  try {
-    // 解析 JWT token（不验证签名）
-    const parts = token.split('.')
-    if (parts.length !== 3) return false
-
-    const payload = JSON.parse(atob(parts[1]))
-    const exp = payload.exp
-
-    if (!exp) return false
-
-    const now = Math.floor(Date.now() / 1000)
-    const expiresIn = exp - now
-
-    // 如果剩余时间小于阈值，则认为即将过期
-    return expiresIn > 0 && expiresIn < thresholdSeconds
-  } catch (error) {
-    logger.error('解析 token 失败:', error)
-    return false
-  }
-}
-
-/**
  * 更新 token
  * @param {string} newToken - 新的 token
  */
@@ -175,7 +145,7 @@ async function requestWithRetry(url, config, retryCount = 0) {
     }
 
     // 处理后端的业务错误码（即使HTTP状态码是200，但code不是成功状态）
-    if (responseData.code && responseData.code !== 200 && responseData.code !== 201) {
+    if (responseData.code && (responseData.code < 200 || responseData.code >= 300)) {
       const errorMessage = responseData.message || `请求失败，错误码: ${responseData.code}`
       throw new Error(errorMessage)
     }
@@ -212,17 +182,10 @@ async function requestWithRetry(url, config, retryCount = 0) {
  * @returns {Promise}
  */
 export function request(url, options = {}) {
-  const { method = 'GET', data, headers = {}, isFormData, ...rest } = options
+  const { method = 'POST', data, headers = {}, isFormData, ...rest } = options
 
-  // 自动添加 Authorization header
-  let token = getToken()
-
-  // 如果 token 即将过期，尝试主动刷新（通过调用验证接口）
-  if (token && isTokenExpiringSoon(token)) {
-    // 在后台静默刷新 token（不阻塞当前请求）
-    refreshTokenSilently()
-  }
-
+  // 分享页及其公开资源不依赖访客的登录状态
+  const token = url.startsWith('/public/') ? null : getToken()
   const authHeaders = {}
   if (token) {
     authHeaders['Authorization'] = `Bearer ${token}`
@@ -242,134 +205,15 @@ export function request(url, options = {}) {
     ...rest
   }
 
-  // 处理请求体
-  if (data) {
-    if (method === 'GET') {
-      // GET 请求将参数拼接到 URL
-      const params = new URLSearchParams(data).toString()
-      url = `${url}?${params}`
-    } else {
-      // POST/PUT/DELETE 请求
-      if (isFormDataRequest) {
-        // FormData 直接使用
-        config.body = data
-      } else {
-        // 其他情况序列化为 JSON
-        config.body = JSON.stringify(data)
-      }
-    }
-  }
+  if (data) config.body = isFormDataRequest ? data : JSON.stringify(data)
 
   return requestWithRetry(url, config)
 }
 
-/**
- * 静默刷新 token（不阻塞主请求）
- */
-let isRefreshing = false
-let refreshPromise = null
-
-async function refreshTokenSilently() {
-  // 如果正在刷新，直接返回
-  if (isRefreshing && refreshPromise) {
-    return refreshPromise
-  }
-
-  isRefreshing = true
-  refreshPromise = (async () => {
-    try {
-      const token = getToken()
-      if (!token) {
-        return
-      }
-
-      // 调用验证接口，后端会在响应头返回新 token
-      const baseUrl = import.meta.env.VITE_API_PREFIX || '/api'
-      const verifyUrl = baseUrl.startsWith('http')
-        ? `${baseUrl}/auth/verify`
-        : `${window.location.protocol}//${window.location.host}${baseUrl}/auth/verify`
-
-      const response = await fetch(verifyUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        }
-      })
-
-      // 检查响应头中是否有新的 token
-      const newToken = response.headers.get('X-New-Token')
-      if (newToken) {
-        updateToken(newToken)
-        logger.info('Token 已静默刷新')
-      }
-    } catch (error) {
-      logger.error('刷新 token 失败:', error)
-      // 刷新失败不抛出错误，让主请求继续执行
-    } finally {
-      isRefreshing = false
-      refreshPromise = null
-    }
-  })()
-
-  return refreshPromise
-}
-
-/**
- * GET 请求
- */
-export function get(url, params, options = {}) {
-  return request(url, {
-    method: 'GET',
-    data: params,
-    ...options
-  })
-}
-
-/**
- * POST 请求
- */
 export function post(url, data, options = {}) {
-  return request(url, {
-    method: 'POST',
-    data,
-    ...options
-  })
+  return request(url, { ...options, method: 'POST', data })
 }
 
-/**
- * PUT 请求
- */
-export function put(url, data, options = {}) {
-  return request(url, {
-    method: 'PUT',
-    data,
-    ...options
-  })
-}
-
-/**
- * DELETE 请求
- */
-export function del(url, options = {}) {
-  return request(url, {
-    method: 'DELETE',
-    ...options
-  })
-}
-
-/**
- * 文件上传请求（支持 FormData）
- * @param {string} url - 请求地址
- * @param {FormData} formData - FormData 对象
- * @param {object} options - 额外配置
- * @returns {Promise}
- */
 export function upload(url, formData, options = {}) {
-  return request(url, {
-    method: 'POST',
-    data: formData,
-    isFormData: true,
-    ...options
-  })
+  return post(url, formData, { ...options, isFormData: true })
 }

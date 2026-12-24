@@ -1,70 +1,77 @@
 <template>
-  <div ref="containerRef" class="video-player-container" :class="{ 'is-playing': isPlaying }">
-    <video
-      ref="videoRef"
-      :src="src"
-      :poster="poster"
-      class="video-player"
-      :muted="muted"
-      :loop="loop"
-      :autoplay="autoplay"
-      @play="handlePlay"
-      @pause="handlePause"
-      @ended="handleEnded"
-      @loadedmetadata="handleLoadedMetadata"
-    >
-      您的浏览器不支持视频播放
-    </video>
-    <!-- 文字镂空效果：渐变色背景层，文字部分透明 -->
-    <div v-if="text" class="video-text-overlay">
-      <svg class="mask-svg" width="100%" height="100%">
-        <defs>
-          <linearGradient :id="`gradient-${maskId}`" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" :stop-color="gradientColors.start" />
-            <stop offset="50%" :stop-color="gradientColors.mid" />
-            <stop offset="100%" :stop-color="gradientColors.end" />
-          </linearGradient>
-          <mask :id="maskId" maskUnits="userSpaceOnUse">
-            <rect width="100%" height="100%" fill="white" />
-            <text
-              ref="maskTextRef"
-              x="50%"
-              y="50%"
-              dominant-baseline="middle"
-              text-anchor="middle"
-              class="mask-text"
-            >
-              {{ text }}
-            </text>
-          </mask>
-        </defs>
-        <rect
-          width="100%"
-          height="100%"
-          :fill="`url(#gradient-${maskId})`"
-          :mask="`url(#${maskId})`"
+  <div ref="containerRef" class="video-track" :class="{ 'scroll-video': animated }">
+    <div ref="stageRef" class="video-player-container" :class="{ 'is-playing': isPlaying }">
+      <video
+        ref="videoRef"
+        :src="src"
+        :poster="poster"
+        class="video-player"
+        :muted="muted"
+        :loop="loop"
+        playsinline
+        webkit-playsinline
+        :autoplay="autoplay && !animated"
+        :aria-label="title || '视频'"
+        @play="handlePlay"
+        @pause="handlePause"
+        @loadedmetadata="handleLoadedMetadata"
+      >
+        您的浏览器不支持视频播放
+      </video>
+      <!-- 文字镂空效果：渐变色背景层，文字部分透明 -->
+      <div v-if="animated" class="video-text-overlay" aria-hidden="true">
+        <svg class="mask-svg" width="100%" height="100%">
+          <defs>
+            <linearGradient :id="`gradient-${maskId}`" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" :stop-color="gradientColors.start" />
+              <stop offset="50%" :stop-color="gradientColors.mid" />
+              <stop offset="100%" :stop-color="gradientColors.end" />
+            </linearGradient>
+            <mask :id="maskId" maskUnits="userSpaceOnUse">
+              <rect width="100%" height="100%" fill="white" />
+              <text
+                ref="maskTextRef"
+                x="50%"
+                y="50%"
+                dominant-baseline="central"
+                text-anchor="middle"
+                class="mask-text"
+              >
+                {{ title }}
+              </text>
+            </mask>
+          </defs>
+          <rect
+            width="100%"
+            height="100%"
+            :fill="`url(#gradient-${maskId})`"
+            :mask="`url(#${maskId})`"
+          />
+        </svg>
+      </div>
+      <div v-else-if="title" class="static-title">{{ title }}</div>
+      <!-- 右上角播放控件 -->
+      <div class="video-controls" v-if="showControls" :class="{ 'is-visible': showControls }">
+        <el-button
+          :icon="isPlaying ? VideoPause : VideoPlay"
+          :aria-label="isPlaying ? '暂停视频' : '播放视频'"
+          circle
+          size="large"
+          class="play-button"
+          @click="togglePlay"
         />
-      </svg>
-    </div>
-    <!-- 右上角播放控件 -->
-    <div class="video-controls" v-if="showControls" :class="{ 'is-visible': showControls }">
-      <el-button
-        :icon="isPlaying ? VideoPause : VideoPlay"
-        circle
-        size="large"
-        class="play-button"
-        @click="togglePlay"
-      />
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount, onActivated, onDeactivated } from 'vue'
 import { VideoPlay, VideoPause } from '@element-plus/icons-vue'
 import { useScrollAnimation } from '@/composables/useScrollAnimation'
 
 const props = defineProps({
+  scrollEffect: { type: Boolean, default: true },
   // 视频高度
   height: {
     type: String,
@@ -109,9 +116,9 @@ const props = defineProps({
   gradientColors: {
     type: Object,
     default: () => ({
-      start: '#000', // 紫色
-      mid: '#000', // 深紫色
-      end: '#000' // 粉紫色
+      start: '#000',
+      mid: '#000',
+      end: '#000'
     })
   }
 })
@@ -127,94 +134,92 @@ const maskId = ref(`text-mask-${Math.random().toString(36).substr(2, 9)}`)
 // 渐变色配置（支持通过 props 传入或使用默认值）
 const gradientColors = computed(() => props.gradientColors)
 
-// 使用滚动动画 hook
-const animationOptions = {
-  start: 'top top',
-  end: 'bottom bottom',
-  enabled: !!props.text, // 只有当有文字时才启用动画
-  minScale: 32,
-  maxScale: 1,
-  pin: true,
-  pinSpacing: true,
-  scrub: 1
+const stageRef = ref(null)
+const title = computed(() => props.text.trim())
+const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+const reduced = ref(motion.matches)
+const animated = computed(() => !!title.value && props.scrollEffect && !reduced.value)
+const updateMotion = () => {
+  reduced.value = motion.matches
 }
-useScrollAnimation(containerRef, maskTextRef, animationOptions)
 
-// 播放
+useScrollAnimation(containerRef, maskTextRef, {
+  enabled: animated,
+  text: title,
+  minScale: 16,
+  maxScale: 1,
+  scrub: true
+})
+
 const handlePlay = () => {
   isPlaying.value = true
 }
-
-// 暂停
 const handlePause = () => {
   isPlaying.value = false
 }
+const active = ref(false)
+const inView = ref(false)
+const pausedByUser = ref(false)
+const manualPlay = ref(false)
+let visibility
 
-// 播放结束
-const handleEnded = () => {
-  // 如果设置了循环，会自动重新播放
-  if (props.loop && videoRef.value) {
-    videoRef.value.play().catch(() => {
-      // 自动播放失败时忽略错误
-    })
+function syncPlayback() {
+  const video = videoRef.value
+  if (!video) return
+  const requested = manualPlay.value || (props.autoplay && !pausedByUser.value)
+  if (!active.value || document.hidden || !requested || (animated.value && !inView.value)) {
+    video.pause()
+    return
   }
+  video.muted = props.muted
+  video.play().catch(() => {
+    // 低电量模式等可能禁止自动播放，仍可使用播放按钮。
+    isPlaying.value = !video.paused
+  })
+}
+const handleLoadedMetadata = syncPlayback
+function togglePlay() {
+  pausedByUser.value = !videoRef.value.paused
+  manualPlay.value = !pausedByUser.value
+  syncPlayback()
 }
 
-// 视频元数据加载完成
-const handleLoadedMetadata = () => {
-  // 确保自动播放
-  if (props.autoplay && videoRef.value) {
-    videoRef.value.play().catch(() => {
-      // 自动播放失败时忽略错误（浏览器策略限制）
-    })
-  }
-}
-
-// 切换播放/暂停
-const togglePlay = () => {
-  if (!videoRef.value) return
-
-  if (isPlaying.value) {
-    videoRef.value.pause()
-  } else {
-    videoRef.value.play().catch(() => {
-      // 播放失败时忽略错误
-    })
-  }
-}
-
-// 监听 src 变化，重新加载视频
 watch(
   () => props.src,
   () => {
-    if (videoRef.value) {
-      videoRef.value.load()
-      if (props.autoplay) {
-        videoRef.value.play().catch(() => {
-          // 自动播放失败时忽略错误
-        })
-      }
-    }
-  }
+    pausedByUser.value = false
+    manualPlay.value = false
+    videoRef.value?.load()
+    syncPlayback()
+  },
+  { flush: 'post' }
 )
+watch([active, animated, inView, () => props.autoplay], syncPlayback, { flush: 'post' })
 
-// 组件挂载后确保播放
 onMounted(() => {
-  if (videoRef.value && props.autoplay) {
-    // 延迟一下确保视频元素已准备好
-    setTimeout(() => {
-      videoRef.value?.play().catch(() => {
-        // 自动播放失败时忽略错误
-      })
-    }, 100)
-  }
+  active.value = true
+  motion.addEventListener('change', updateMotion)
+  document.addEventListener('visibilitychange', syncPlayback)
+  visibility = new IntersectionObserver(
+    ([entry]) => {
+      inView.value = entry.isIntersecting && entry.intersectionRatio >= 0.01
+    },
+    { threshold: 0.01 }
+  )
+  visibility.observe(stageRef.value)
 })
-
-// 组件卸载时暂停播放
-onUnmounted(() => {
-  if (videoRef.value) {
-    videoRef.value.pause()
-  }
+onActivated(() => {
+  active.value = true
+})
+onDeactivated(() => {
+  active.value = false
+  videoRef.value?.pause()
+})
+onBeforeUnmount(() => {
+  visibility?.disconnect()
+  motion.removeEventListener('change', updateMotion)
+  document.removeEventListener('visibilitychange', syncPlayback)
+  videoRef.value?.pause()
 })
 
 // 暴露方法供父组件调用
@@ -227,6 +232,38 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
+.video-track:not(.scroll-video) {
+  display: contents;
+}
+.scroll-video {
+  --stage-height: var(--video-viewport, 100vh);
+  @supports (height: 100dvh) {
+    --stage-height: var(--video-viewport, 100dvh);
+  }
+  height: calc(var(--stage-height) * 2.5);
+  position: relative;
+  background: black;
+  isolation: isolate;
+}
+.scroll-video > .video-player-container {
+  position: sticky;
+  top: 0;
+  height: var(--stage-height);
+  margin: 0;
+  .video-player {
+    height: 100% !important;
+  }
+}
+.static-title {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 30px 16px 16px;
+  background: linear-gradient(transparent, #0009);
+  color: white;
+  font-size: 18px;
+  font-weight: 600;
+  pointer-events: none;
+}
 .video-player-container {
   position: relative;
   overflow: hidden;
@@ -290,9 +327,11 @@ defineExpose({
     width: 100%;
     height: 100%;
     z-index: 5;
+    opacity: 0;
     pointer-events: none; // 不阻挡视频交互
     overflow: hidden;
-    background-color: #00000000 !important;
+    // 蒙层位于 SVG 下方，仅透过字形提亮暗色视频。
+    background: rgb(255 255 255 / var(--text-light, 0));
 
     // SVG mask 实现真正的镂空
     .mask-svg {
@@ -303,7 +342,8 @@ defineExpose({
       .mask-text {
         font-size: 72px;
         font-weight: 900;
-        letter-spacing: 4px;
+        letter-spacing: 0.015em;
+        transform-box: view-box;
         text-transform: uppercase;
         fill: black; // mask 中黑色表示透明，白色表示不透明
         font-family: var(--app-font-family, 'SF Pro', sans-serif);

@@ -9,17 +9,36 @@ const layoutRoutes = [
     component: () => import('@/views/LayOut/layout.vue'),
     redirect: '/admin/dashboard',
     meta: {
-      title: '后台管理',
+      title: '个人工作台',
       requiresAuth: true
     },
     children: [
       {
         path: 'dashboard',
         name: 'AdminDashboard',
+        component: () => import('@/views/LayOut/pages/studio/Workspace.vue'),
+        meta: { title: '我的站点', requiresAuth: true }
+      },
+      {
+        path: 'content',
+        name: 'MyContent',
+        component: () => import('@/views/LayOut/pages/studio/Content.vue'),
+        meta: { title: '我的内容', requiresAuth: true }
+      },
+      {
+        path: 'pages/:id/edit',
+        name: 'PageStudio',
+        component: () => import('@/views/LayOut/pages/studio/Editor.vue'),
+        meta: { title: '搭建页面', requiresAuth: true }
+      },
+      {
+        path: 'platform',
+        name: 'PlatformDashboard',
         component: () => import('@/views/LayOut/pages/dashboard/Dashboard.vue'),
         meta: {
-          title: '仪表盘',
+          title: '平台概览',
           requiresAuth: true,
+          adminOnly: true,
           menuKey: 'dashboard'
         }
       },
@@ -30,6 +49,7 @@ const layoutRoutes = [
         meta: {
           title: '用户管理',
           requiresAuth: true,
+          adminOnly: true,
           menuKey: 'users'
         }
       },
@@ -48,9 +68,8 @@ const layoutRoutes = [
         name: 'AdminPageComponents',
         component: () => import('@/views/LayOut/pages/management/PageComponentManagement.vue'),
         meta: {
-          title: '组件管理',
-          requiresAuth: true,
-          menuKey: 'page-components'
+          title: '组件库',
+          requiresAuth: true
         }
       },
       {
@@ -58,9 +77,8 @@ const layoutRoutes = [
         name: 'AdminPages',
         component: () => import('@/views/LayOut/pages/management/PageManagement.vue'),
         meta: {
-          title: '页面管理',
-          requiresAuth: true,
-          menuKey: 'pages'
+          title: '我的页面',
+          requiresAuth: true
         }
       },
       {
@@ -70,6 +88,7 @@ const layoutRoutes = [
         meta: {
           title: '权限管理',
           requiresAuth: true,
+          adminOnly: true,
           menuKey: 'menu-permission'
         }
       },
@@ -78,9 +97,8 @@ const layoutRoutes = [
         name: 'AdminUpload',
         component: () => import('@/views/LayOut/pages/tools/Upload.vue'),
         meta: {
-          title: '文件管理',
-          requiresAuth: true,
-          menuKey: 'upload'
+          title: '我的素材',
+          requiresAuth: true
         }
       },
       {
@@ -88,9 +106,8 @@ const layoutRoutes = [
         name: 'AdminSettings',
         component: () => import('@/views/LayOut/pages/settings/Settings.vue'),
         meta: {
-          title: '系统设置',
-          requiresAuth: true,
-          menuKey: 'settings'
+          title: '站点设置',
+          requiresAuth: true
         }
       },
       {

@@ -137,7 +137,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'
 import { getUserList, deleteUser, updateUser } from '@/api/user'
 import ModernDialog from '@/components/ModernDialog.vue'
-import { getRoleTagType, getRoleLabel, isSuperAdmin, ROLES, DEFAULT_ROLE } from '@/config/role'
+import { getRoleTagType, getRoleLabel, isSuperAdmin, ROLES } from '@/config/role'
 import { DEFAULT_PAGE, getDefaultPageSize, getPageSizeOptions } from '@/config/pagination'
 import { debounce } from 'lodash-es'
 
@@ -203,8 +203,8 @@ const loadUserList = async () => {
 
     const response = await getUserList(params)
     if (response.code === 200 && response.data) {
-      userList.value = response.data.users || response.data.list || []
-      total.value = response.data.total || response.data.count || userList.value.length
+      userList.value = response.data.users
+      total.value = response.data.total
     } else {
       ElMessage.error(response.message || '获取用户列表失败')
     }

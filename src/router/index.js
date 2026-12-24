@@ -1,3 +1,4 @@
+import { isAdmin } from '@/config/role'
 import { createRouter, createWebHistory } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
@@ -52,6 +53,8 @@ router.beforeEach(async (to, from, next) => {
     })
     return
   }
+
+  if (to.meta.adminOnly && !isAdmin(userStore.userRole)) return next('/admin/dashboard')
 
   // 如果已登录且需要菜单权限检查
   if (to.meta.requiresAuth && userStore.isLoggedIn && to.meta.menuKey) {

@@ -1,173 +1,140 @@
-import { onMounted, onUnmounted, watch, computed, unref } from 'vue'
+import {
+  computed,
+  onActivated,
+  onBeforeUnmount,
+  onDeactivated,
+  onMounted,
+  ref,
+  unref,
+  watch
+} from 'vue'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { debounce } from 'lodash-es'
 
-// 注册 ScrollTrigger 插件
 gsap.registerPlugin(ScrollTrigger)
 
+// 多个视频或前面的图片同时改变高度时，只重新测量一次。
+let pendingRefresh
+function scheduleRefresh() {
+  if (pendingRefresh) return
+  pendingRefresh = requestAnimationFrame(() => {
+    pendingRefresh = null
+    ScrollTrigger.refresh()
+  })
+}
+
 /**
- * 滚动动画 Hook
- * @param {Object} container - 容器元素（触发 ScrollTrigger 的元素）- 传入 ref 对象
- * @param {Object} target - 要动画化的目标元素 - 传入 ref 对象
- * @param {Object} options - 配置选项（可以是响应式对象）
- * @param {String} options.start - ScrollTrigger 开始位置，默认 'top top'
- * @param {String|Number} options.end - ScrollTrigger 结束位置，默认 'bottom top'
- * @param {Boolean} options.pin - 是否吸顶，默认 true
- * @param {Boolean} options.pinSpacing - 是否保留吸顶时的空间，默认 true
- * @param {Boolean|Number} options.scrub - 平滑跟随滚动的延迟（秒），默认 1
- * @param {Number} options.minScale - 最小缩放值，默认 1
- * @param {Number} options.maxScale - 最大缩放值，默认 20
- * @param {Boolean} options.enabled - 是否启用动画，默认 true
- * @returns {Object} 返回控制方法 { init, cleanup, refresh }
+ * 用外层轨道测量滚动进度。视频由内层 sticky 定位，不在 SVG 上创建 pin 占位元素。
+ * minScale 和 maxScale 依次为起点与终点，支持从大到小。
  */
 export function useScrollAnimation(container, target, options = {}) {
-  // 使用 computed 来保持响应式，支持 options 是响应式对象
-  const start = computed(() => unref(options.start) ?? 'top top')
-  const end = computed(() => unref(options.end) ?? 'bottom top')
-  const pin = computed(() => unref(options.pin) ?? true)
-  const pinSpacing = computed(() => unref(options.pinSpacing) ?? true)
-  const scrub = computed(() => unref(options.scrub) ?? 1)
-  const minScale = computed(() => unref(options.minScale) ?? 1)
-  const maxScale = computed(() => unref(options.maxScale) ?? 20)
-  const enabled = computed(() => unref(options.enabled) ?? true)
+  const mounted = ref(false)
+  const settings = computed(() => ({
+    enabled: unref(options.enabled) ?? true,
+    start: unref(options.start) ?? 'top top',
+    end: unref(options.end) ?? 'bottom bottom',
+    scrub: unref(options.scrub) ?? true,
+    pin: unref(options.pin) ?? false,
+    pinSpacing: unref(options.pinSpacing) ?? true,
+    from: unref(options.minScale) ?? 16,
+    to: unref(options.maxScale) ?? 1,
+    text: unref(options.text)
+  }))
+  let dispose
+  function cleanup() {
+    dispose?.()
+    dispose = null
+  }
 
-  // ScrollTrigger 实例和动画实例
-  let scrollTriggerInstance = null
-  let animationInstance = null
-
-  // 初始化滚动动画
-  const initScrollAnimation = () => {
-    if (!enabled.value) {
-      cleanup()
-      return
-    }
-
-    // 获取容器和目标元素的 DOM 节点
-    const containerElement = container?.value || container
-    const targetElement = target?.value || target
-
-    if (!containerElement || !targetElement) return
-
-    // 清理之前的 ScrollTrigger 和动画
+  function init() {
     cleanup()
+    const track = unref(container)
+    const title = unref(target)
+    const cfg = settings.value
+    if (!mounted.value || !track || !title || !cfg.enabled) return
 
-    // 设置 z-index
-    gsap.set(containerElement, { zIndex: 20 })
-    gsap.set(targetElement, { zIndex: 21 })
-
-    // 确定动画的起始值和结束值
-    // 无论是否写反，起始值都是 minScale，结束值都是 maxScale
-    // 如果写反了（maxScale < minScale），动画就是从大值到小值
-    const startScale = minScale.value
-    const endScale = maxScale.value
-
-    // 设置初始状态
-    gsap.set(targetElement, {
-      scale: startScale,
-      transformOrigin: 'center center'
-    })
-
-    // 直接使用 gsap.to 创建动画，让 ScrollTrigger 控制
-    animationInstance = gsap.to(targetElement, {
-      scale: endScale,
-      ease: 'none', // 无缓动，跟随滚动
-      paused: true // 暂停动画，由 ScrollTrigger 控制
-    })
-
-    // 创建 ScrollTrigger，控制动画
-    scrollTriggerInstance = ScrollTrigger.create({
-      trigger: containerElement,
-      start: start.value,
-      end: end.value,
-      pin: pin.value,
-      pinSpacing: pinSpacing.value,
-      scrub: scrub.value,
-      animation: animationInstance // 将动画绑定到 ScrollTrigger
-    })
-  }
-
-  // 清理动画
-  const cleanup = () => {
-    if (scrollTriggerInstance) {
-      scrollTriggerInstance.kill()
-      scrollTriggerInstance = null
-    }
-    if (animationInstance) {
-      animationInstance.kill()
-      animationInstance = null
-    }
-  }
-
-  // 刷新动画
-  const refresh = () => {
-    cleanup()
-    // 延迟一下确保 DOM 已更新
-    setTimeout(() => {
-      initScrollAnimation()
-    }, 50)
-  }
-
-  // 创建防抖的 resize 处理函数
-  const debouncedResize = debounce(() => {
-    if (enabled.value) {
-      refresh()
-    }
-  }, 150)
-
-  // 监听 container、target 和 enabled 变化，重新初始化
-  watch(
-    () => [container?.value, target?.value, enabled.value],
-    () => {
-      cleanup()
-      if (enabled.value) {
-        setTimeout(() => {
-          initScrollAnimation()
-        }, 100)
+    const scroller = track.closest('[data-video-scroll]')
+    const overlay = title.closest('.video-text-overlay')
+    const measure = () => {
+      if (!overlay || !title.getComputedTextLength) return
+      // 按文字的实际字宽适配中英文与竖屏窄视口。
+      title.style.fontSize = '100px'
+      const length = title.getComputedTextLength()
+      if (length) {
+        const size = Math.min(
+          (overlay.clientWidth * 0.86 * 100) / length,
+          overlay.clientHeight * 0.24
+        )
+        title.style.fontSize = size + 'px'
       }
     }
-  )
-
-  // 监听 options 的所有属性变化
-  watch(
-    () => [
-      start.value,
-      end.value,
-      pin.value,
-      pinSpacing.value,
-      scrub.value,
-      minScale.value,
-      maxScale.value
-    ],
-    () => {
-      if (enabled.value && scrollTriggerInstance) {
-        refresh()
+    const progress = { value: 0 }
+    const clamp = gsap.utils.clamp(0, 1)
+    const draw = () => {
+      const p = progress.value
+      // 等比缩放使最后几个字清晰出现，短暂停留，再淡出遮罩。
+      const t = clamp((p - 0.05) / 0.65)
+      const scale = cfg.from * Math.pow(cfg.to / cfg.from, t)
+      title.style.transform = 'scale(' + scale + ')'
+      if (overlay) {
+        overlay.style.opacity = String(Math.min(clamp(p / 0.42), clamp((1 - p) / 0.16)))
+        overlay.style.setProperty('--text-light', String(0.4 * t * t))
       }
     }
-  )
+    measure()
+    draw()
+    const animation = gsap.to(progress, {
+      value: 1,
+      ease: 'none',
+      onUpdate: draw,
+      scrollTrigger: {
+        trigger: track,
+        scroller: scroller || window,
+        start: cfg.start,
+        end: cfg.end,
+        pin: cfg.pin,
+        pinSpacing: cfg.pinSpacing,
+        scrub: cfg.scrub,
+        onRefresh: draw
+      }
+    })
+    const observer = new ResizeObserver(() => {
+      measure()
+      scheduleRefresh()
+    })
+    observer.observe(track)
+    observer.observe(scroller || track.closest('.home-container') || document.body)
+    if (track.parentElement) observer.observe(track.parentElement)
+    if (overlay) observer.observe(overlay)
+    const refreshFonts = () => {
+      measure()
+      scheduleRefresh()
+    }
+    document.fonts?.addEventListener('loadingdone', refreshFonts)
+    scheduleRefresh()
+    dispose = () => {
+      observer.disconnect()
+      document.fonts?.removeEventListener('loadingdone', refreshFonts)
+      animation.scrollTrigger?.kill()
+      animation.kill()
+      title.style.removeProperty('transform')
+      title.style.removeProperty('font-size')
+      overlay?.style.removeProperty('opacity')
+      overlay?.style.removeProperty('--text-light')
+    }
+  }
 
-  // 组件挂载后初始化动画
+  watch([mounted, () => unref(container), () => unref(target), settings], init, { flush: 'post' })
   onMounted(() => {
-    if (enabled.value) {
-      // 延迟一下确保 DOM 已渲染完成
-      setTimeout(() => {
-        initScrollAnimation()
-        // 窗口大小改变时重新计算（使用防抖）
-        window.addEventListener('resize', debouncedResize)
-      }, 100)
-    }
+    mounted.value = true
   })
-
-  // 组件卸载时清理动画
-  onUnmounted(() => {
+  onActivated(() => {
+    mounted.value = true
+  })
+  onDeactivated(() => {
+    mounted.value = false
     cleanup()
-    window.removeEventListener('resize', debouncedResize)
   })
-
-  // 返回控制方法
-  return {
-    init: initScrollAnimation,
-    cleanup: cleanup,
-    refresh: refresh
-  }
+  onBeforeUnmount(cleanup)
+  return { init, cleanup, refresh: scheduleRefresh }
 }

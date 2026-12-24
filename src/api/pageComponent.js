@@ -12,7 +12,7 @@ import { post } from '@/utils/request'
  * @returns {Promise}
  */
 export function createPageComponent(data) {
-  return post('/page-component/create', data)
+  return post('/components', { ...data, action: 'create' })
 }
 
 /**
@@ -26,7 +26,7 @@ export function createPageComponent(data) {
  * @returns {Promise}
  */
 export function getPageComponentList(params) {
-  return post('/page-component/list', params)
+  return post('/components', { ...params, action: 'list' })
 }
 
 /**
@@ -35,7 +35,7 @@ export function getPageComponentList(params) {
  * @returns {Promise}
  */
 export function getPageComponentById(id) {
-  return post('/page-component/findById', { id })
+  return post('/components', { id, action: 'detail' })
 }
 
 /**
@@ -45,7 +45,7 @@ export function getPageComponentById(id) {
  * @returns {Promise}
  */
 export function updatePageComponent(id, data) {
-  return post('/page-component/update', { id, ...data })
+  return post('/components', { ...data, id, action: 'update' })
 }
 
 /**
@@ -54,7 +54,7 @@ export function updatePageComponent(id, data) {
  * @returns {Promise}
  */
 export function deletePageComponent(id) {
-  return post('/page-component/remove', { id })
+  return post('/components', { id, action: 'delete' })
 }
 
 /**
@@ -63,14 +63,5 @@ export function deletePageComponent(id) {
  * @returns {Promise}
  */
 export function deletePageComponents(ids) {
-  return post('/page-component/remove', { ids })
-}
-
-/**
- * 根据ID数组查询已启用的页面组件（公开访问，无需鉴权）
- * @param {Array<string>} ids - 组件ID数组
- * @returns {Promise}
- */
-export function getPublicPageComponentsByIds(ids) {
-  return post('/page-component/public/findByIds', { ids })
+  return post('/components', { ids, action: 'batchDelete' })
 }

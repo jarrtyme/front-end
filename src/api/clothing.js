@@ -7,7 +7,7 @@ import { post } from '@/utils/request'
  * @returns {Promise}
  */
 export function createClothing(data) {
-  return post('/clothing/create', data)
+  return post('/clothing', { ...data, action: 'create' })
 }
 
 /**
@@ -19,7 +19,7 @@ export function createClothing(data) {
  * @returns {Promise}
  */
 export function findClothing(params) {
-  return post('/clothing/find', params)
+  return post('/clothing', { ...params, action: 'list' })
 }
 
 /**
@@ -28,7 +28,7 @@ export function findClothing(params) {
  * @returns {Promise}
  */
 export function findClothingById(id) {
-  return post('/clothing/findById', { id })
+  return post('/clothing', { id, action: 'detail' })
 }
 
 /**
@@ -38,7 +38,7 @@ export function findClothingById(id) {
  * @returns {Promise}
  */
 export function updateClothing(id, data) {
-  return post('/clothing/update', { id, ...data })
+  return post('/clothing', { ...data, id, action: 'update' })
 }
 
 /**
@@ -47,7 +47,7 @@ export function updateClothing(id, data) {
  * @returns {Promise}
  */
 export function removeClothing(id) {
-  return post('/clothing/remove', { id })
+  return post('/clothing', { id, action: 'delete' })
 }
 
 /**
@@ -57,7 +57,7 @@ export function removeClothing(id) {
  * @returns {Promise}
  */
 export function restockClothing(id, quantity) {
-  return post('/clothing/restock', { id, quantity })
+  return post('/clothing', { quantity, id, action: 'restock' })
 }
 
 /**
@@ -65,7 +65,7 @@ export function restockClothing(id, quantity) {
  * @returns {Promise}
  */
 export function getClothingStats() {
-  return post('/clothing/stats', {})
+  return post('/clothing', { action: 'stats' })
 }
 
 /**
@@ -75,7 +75,7 @@ export function getClothingStats() {
  * @returns {Promise}
  */
 export function bindPage(id, pageId) {
-  return post('/clothing/bindPage', { id, pageId })
+  return post('/clothing', { pageId, id, action: 'bindPage' })
 }
 
 /**
@@ -84,7 +84,7 @@ export function bindPage(id, pageId) {
  * @returns {Promise}
  */
 export function unbindPage(id) {
-  return post('/clothing/unbindPage', { id })
+  return post('/clothing', { id, action: 'unbindPage' })
 }
 
 /**
@@ -93,7 +93,7 @@ export function unbindPage(id) {
  * @returns {Promise}
  */
 export function getBoundPage(id) {
-  return post('/clothing/getBoundPage', { id })
+  return post('/clothing', { id, action: 'getPage' })
 }
 
 /**
@@ -102,5 +102,5 @@ export function getBoundPage(id) {
  * @returns {Promise}
  */
 export function getClothingPublicDetail(id) {
-  return post('/clothing/getPublicDetail', { id })
+  return post('/public/clothing', { id, action: 'detail' })
 }

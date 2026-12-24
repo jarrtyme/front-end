@@ -168,3 +168,11 @@ npm run format:check
 - 遵循 Vue3 Composition API 最佳实践
 - 使用 Pinia 进行状态管理
 - 使用 Prettier 格式化代码
+
+## Vue 站点和管理后台
+
+公开页面和 /admin 都由 Vue Router 管理。在 back-end 运行 npm run dev 后，在 front-end 运行 npm run dev，浏览器打开 http://localhost:8080/admin 。开发代理保留 /api 前缀并转发到 Next.js 的 3000 端口。
+
+生产部署使用 npm run build，将 dist 作为 wulalaluo.top 的站点根目录。参考 nginx.locations.conf 配置同源 /api/ 转发和 Vue 路由回退。上传大小还受 Nginx 的 client_max_body_size 限制，按部署环境配置。默认使用同源 /api，可用构建进程环境变量 VITE_API_PREFIX 覆盖。
+
+页面创建后，数据库主键就是地址中的 YM_ 加 18 位大写字母。公开分享链接示例为 https://wulalaluo.top/jok/YM_ABCDEFGHIJKLMNOPQR 。只有已发布且启用的页面可访问。

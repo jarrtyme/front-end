@@ -511,7 +511,6 @@
 
 <script setup>
 import { ref, computed, onMounted, nextTick } from 'vue'
-import { useRouter } from 'vue-router'
 import {
   createClothing,
   findClothing,
@@ -526,7 +525,6 @@ import { getPageList } from '@/api/page'
 import FileUpload from '@/components/FileUpload.vue'
 import { getFullPageUrl } from '@/utils/pageUtils'
 
-const router = useRouter()
 import {
   Search,
   Refresh,
@@ -534,8 +532,7 @@ import {
   Edit,
   Plus,
   Picture,
-  DataAnalysis,
-  Link
+  DataAnalysis
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import ModernDialog from '@/components/ModernDialog.vue'
@@ -842,9 +839,7 @@ const handleViewDetail = async row => {
   if (fullUrl) {
     window.open(fullUrl, '_blank')
   } else {
-    // 降级方案：使用路由解析
-    const detailUrl = router.resolve({ name: 'PageDetail', params: { id: pageId } }).href
-    window.open(detailUrl, '_blank')
+    ElMessage.warning('绑定的页面编号无效')
   }
 }
 

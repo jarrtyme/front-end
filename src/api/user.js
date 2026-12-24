@@ -11,7 +11,7 @@ import { post } from '@/utils/request'
  * @returns {Promise}
  */
 export function getUserList(params = {}) {
-  return post('/auth/users', params)
+  return post('/users', { ...params, action: 'list' })
 }
 
 /**
@@ -21,7 +21,7 @@ export function getUserList(params = {}) {
  * @returns {Promise}
  */
 export function updateUserRole(userId, role) {
-  return post(`/auth/users/${userId}/role`, { role })
+  return post('/users', { role, userId, action: 'setRole' })
 }
 
 /**
@@ -31,7 +31,7 @@ export function updateUserRole(userId, role) {
  * @returns {Promise}
  */
 export function updateUserStatus(userId, isActive) {
-  return post(`/auth/users/${userId}/status`, { isActive })
+  return post('/users', { isActive, userId, action: 'setStatus' })
 }
 
 /**
@@ -46,31 +46,7 @@ export function updateUserStatus(userId, isActive) {
  * @returns {Promise}
  */
 export function updateUser(userId, data) {
-  return post(`/auth/users/${userId}/update`, data)
-}
-
-/**
- * 更新用户VIP等级（管理员）
- * @param {string} userId - 用户ID
- * @param {number} vipLevel - VIP等级
- * @returns {Promise}
- */
-export function updateUserVipLevel(userId, vipLevel) {
-  return post(`/menu-permission/user/${userId}/vip-level`, { vipLevel })
-}
-
-/**
- * 更新用户菜单权限（管理员）
- * @param {string} userId - 用户ID
- * @param {Array<string>} menuPermissions - 菜单权限列表
- * @returns {Promise}
- */
-export function updateUserMenuPermissions(userId, menuPermissions, mode) {
-  const payload = { menuPermissions }
-  if (mode) {
-    payload.mode = mode
-  }
-  return post(`/menu-permission/user/${userId}`, payload)
+  return post('/users', { ...data, userId, action: 'update' })
 }
 
 /**
@@ -79,5 +55,5 @@ export function updateUserMenuPermissions(userId, menuPermissions, mode) {
  * @returns {Promise}
  */
 export function deleteUser(userId) {
-  return post(`/auth/users/${userId}/delete`, {})
+  return post('/users', { userId, action: 'delete' })
 }

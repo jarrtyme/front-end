@@ -117,20 +117,6 @@
               />
             </el-form-item>
 
-            <el-form-item label="角色" prop="role">
-              <el-select
-                v-model="registerForm.role"
-                placeholder="请选择角色（可选）"
-                size="large"
-                style="width: 100%"
-              >
-                <el-option :label="getRoleLabel(ROLES.USER)" :value="ROLES.USER" />
-                <el-option :label="getRoleLabel(ROLES.VIP)" :value="ROLES.VIP" />
-                <el-option :label="getRoleLabel(ROLES.ADMIN)" :value="ROLES.ADMIN" />
-                <!-- 注意：super_admin 不能通过注册创建 -->
-              </el-select>
-            </el-form-item>
-
             <el-form-item>
               <el-button
                 type="primary"
@@ -155,7 +141,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { User, Lock, Message } from '@element-plus/icons-vue'
 import { register as registerApi } from '@/api/auth'
 import { ElMessage } from 'element-plus'
-import { ROLES, DEFAULT_ROLE, getRoleLabel } from '@/config/role'
 
 defineOptions({
   name: 'Auth'
@@ -215,7 +200,6 @@ const registerForm = reactive({
   email: '',
   password: '',
   confirmPassword: '',
-  role: DEFAULT_ROLE
 })
 
 // 自定义验证规则：确认密码
@@ -253,7 +237,6 @@ const registerRules = {
     { required: true, message: '请再次输入密码', trigger: 'blur' },
     { validator: validateConfirmPassword, trigger: 'blur' }
   ],
-  role: []
 }
 
 // Tab 切换处理
@@ -291,7 +274,6 @@ const handleLogin = async () => {
       // - false: 存储在 sessionStorage（会话级，关闭浏览器后清除）
       await userStore.login(loginForm, rememberMe.value)
 
-      ElMessage.success('登录成功')
 
       // 跳转到之前访问的页面，如果没有则跳转到首页
       const redirect = route.query.redirect || '/admin'
@@ -318,7 +300,6 @@ const handleRegister = async () => {
         username: registerForm.username,
         email: registerForm.email,
         password: registerForm.password,
-        role: registerForm.role || DEFAULT_ROLE
       }
 
       // 调用注册 API
@@ -330,6 +311,7 @@ const handleRegister = async () => {
         // 注册成功后自动登录，根据 rememberMe 状态选择存储方式
         userStore.handleRegisterResponse(response, rememberMe.value)
         ElMessage.success(response.message || '注册成功！')
+        if (userStore.isLoggedIn) return router.replace('/admin/dashboard')
       } else {
         ElMessage.success('注册成功！请登录')
       }

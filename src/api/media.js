@@ -13,7 +13,7 @@ import { post } from '@/utils/request'
  * @returns {Promise}
  */
 export function createMedia(data) {
-  return post('/media/create', data)
+  return post('/media', { ...data, action: 'create' })
 }
 
 /**
@@ -26,7 +26,7 @@ export function createMedia(data) {
  * @returns {Promise}
  */
 export function getMediaList(params = {}) {
-  return post('/media/list', params)
+  return post('/media', { ...params, action: 'list' })
 }
 
 /**
@@ -35,7 +35,7 @@ export function getMediaList(params = {}) {
  * @returns {Promise}
  */
 export function getMediaById(id) {
-  return post('/media/findById', { id })
+  return post('/media', { id, action: 'detail' })
 }
 
 /**
@@ -45,7 +45,7 @@ export function getMediaById(id) {
  * @returns {Promise}
  */
 export function updateMedia(id, data) {
-  return post('/media/update', { id, ...data })
+  return post('/media', { ...data, id, action: 'update' })
 }
 
 /**
@@ -54,7 +54,7 @@ export function updateMedia(id, data) {
  * @returns {Promise}
  */
 export function deleteMedia(id) {
-  return post('/media/remove', { id })
+  return post('/media', { id, action: 'delete' })
 }
 
 /**
@@ -63,7 +63,7 @@ export function deleteMedia(id) {
  * @returns {Promise}
  */
 export function deleteMedias(ids) {
-  return post('/media/remove', { ids })
+  return post('/media', { ids, action: 'batchDelete' })
 }
 
 /**
@@ -73,7 +73,7 @@ export function deleteMedias(ids) {
  * @returns {Promise}
  */
 export function addDescription(id, text) {
-  return post('/media/addDescription', { id, text })
+  return post('/media', { text, id, action: 'addDescription' })
 }
 
 /**
@@ -83,7 +83,7 @@ export function addDescription(id, text) {
  * @returns {Promise}
  */
 export function removeDescription(id, descriptionId) {
-  return post('/media/removeDescription', { id, descriptionId })
+  return post('/media', { id, descriptionId, action: 'deleteDescription' })
 }
 
 /**
@@ -94,7 +94,7 @@ export function removeDescription(id, descriptionId) {
  * @returns {Promise}
  */
 export function updateDescription(id, descriptionId, text) {
-  return post('/media/updateDescription', { id, descriptionId, text })
+  return post('/media', { text, id, descriptionId, action: 'updateDescription' })
 }
 
 /**
@@ -104,7 +104,7 @@ export function updateDescription(id, descriptionId, text) {
  * @returns {Promise}
  */
 export function saveDescriptions(id, descriptions) {
-  return post('/media/saveDescriptions', { id, descriptions })
+  return post('/media', { descriptions, id, action: 'setDescriptions' })
 }
 
 /**
@@ -113,7 +113,7 @@ export function saveDescriptions(id, descriptions) {
  * @returns {Promise}
  */
 export function batchAddDescription(items) {
-  return post('/media/batchAddDescription', { items })
+  return post('/media', { items, action: 'batchDescriptions' })
 }
 
 /**
@@ -128,5 +128,5 @@ export function batchAddDescription(items) {
  * @returns {Promise}
  */
 export function batchCreateMedia(items) {
-  return post('/media/batchCreate', { items })
+  return post('/media', { items, action: 'batchCreate' })
 }

@@ -11,7 +11,7 @@ import { post, upload } from '@/utils/request'
  * @returns {Promise}
  */
 export function getFileList(params = {}) {
-  return post('/upload/list', params)
+  return post('/uploads', { ...params, action: 'list' })
 }
 
 /**
@@ -21,7 +21,7 @@ export function getFileList(params = {}) {
  * @returns {Promise}
  */
 export function deleteFile(filename = null, filePath = null) {
-  return post('/upload/delete', { filename, filePath })
+  return post('/uploads', { filename, filePath, action: 'delete' })
 }
 
 /**
@@ -30,7 +30,7 @@ export function deleteFile(filename = null, filePath = null) {
  * @returns {Promise}
  */
 export function deleteFiles(files) {
-  return post('/upload/delete', { files })
+  return post('/uploads', { files, action: 'delete' })
 }
 
 /**
@@ -57,5 +57,15 @@ export function uploadFiles(files) {
   }
 
   // 使用统一的 upload 方法
-  return upload('/upload', formData)
+  return upload('/uploads', formData)
+}
+
+/**
+ * 保存文件内容（用于文本文件，如 Markdown）
+ * @param {string} filePath - 文件路径（相对于 /uploads 的路径，如 /uploads/texts/xxx.md）
+ * @param {string} content - 文件内容
+ * @returns {Promise}
+ */
+export function saveFileContent(filePath, content) {
+  return post('/uploads', { filePath, content, action: 'saveContent' })
 }

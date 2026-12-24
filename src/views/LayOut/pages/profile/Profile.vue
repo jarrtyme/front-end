@@ -133,13 +133,13 @@
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { getUserInfo, updateUserInfo, changePassword } from '@/api/auth'
 import { useUserStore } from '@/stores/user'
 import AvatarCropper from '@/components/AvatarCropper.vue'
 import { uploadFiles } from '@/api/upload'
-import { getRoleLabel, isSuperAdmin, ROLES } from '@/config/role'
+import { getRoleLabel } from '@/config/role'
 
 defineOptions({
   name: 'Profile'
@@ -223,26 +223,21 @@ const formatDate = date => {
 }
 
 // 加载用户信息
-const loadUserInfo = async () => {
+const loadUserInfo = async (profile) => {
   try {
     infoLoading.value = true
-    const response = await getUserInfo()
-    if (response.code === 200 && response.data) {
-      const user = response.data.user || response.data
-      const userData = {
-        avatar: user.avatar || '',
-        username: user.username || '',
-        email: user.email || '',
-        role: getRoleLabel(user.role, user.vipLevel),
-        createdAt: user.createdAt || '',
-        lastLogin: user.lastLogin || ''
-      }
-      Object.assign(userInfo, userData)
-      // 保存原始信息用于重置（深拷贝）
-      originalUserInfo.value = JSON.parse(JSON.stringify(userData))
-    } else {
-      ElMessage.error(response.message || '获取用户信息失败')
+    const user = profile || (await getUserInfo()).data.user
+    const userData = {
+      avatar: user.avatar || '',
+      username: user.username || '',
+      email: user.email || '',
+      role: getRoleLabel(user.role, user.vipLevel),
+      createdAt: user.createdAt || '',
+      lastLogin: user.lastLogin || ''
     }
+    Object.assign(userInfo, userData)
+    // 保存原始信息用于重置（深拷贝）
+    originalUserInfo.value = JSON.parse(JSON.stringify(userData))
   } catch (error) {
     console.error('加载用户信息失败:', error)
     ElMessage.error(error.message || '获取用户信息失败')
@@ -272,8 +267,7 @@ const handleUpdateInfo = async () => {
       if (response.data && response.data.user) {
         userStore.setUserInfo(response.data.user, userStore.rememberMe)
       }
-      // 重新加载用户信息
-      await loadUserInfo()
+      await loadUserInfo(response.data?.user)
     } else {
       ElMessage.error(response.message || '更新失败')
     }
