@@ -41,7 +41,9 @@ router.beforeEach(async (to, from, next) => {
 
   // 设置页面标题
   if (to.meta.title) {
-    document.title = `${import.meta.env.VITE_APP_TITLE || 'Vue3 官网'} - ${to.meta.title}`
+    const configuredTitle = import.meta.env.VITE_APP_TITLE
+    const brand = !configuredTitle || /^ootd$/i.test(configuredTitle.trim()) ? 'wulalaluo' : configuredTitle
+    document.title = to.name === 'Home' ? brand : `${brand} - ${to.meta.title}`
   }
 
   // 检查是否需要登录
