@@ -42,7 +42,7 @@ const handleFilterChange = value => {
   display: flex;
   align-items: center;
   flex: 1;
-  min-width: min(100%, 400px);
+  min-width: min(100%, 380px);
   flex-wrap: wrap;
   gap: 12px;
 
@@ -54,7 +54,7 @@ const handleFilterChange = value => {
     gap: 4px;
     padding: 4px;
     background: #f5f5f7;
-    border-radius: 16px;
+    border-radius: 14px;
   }
 
   :deep(.el-radio-button .el-radio-button__inner) {
@@ -68,8 +68,10 @@ const handleFilterChange = value => {
   }
 
   :deep(.el-radio-button.is-active .el-radio-button__inner) {
-    background: var(--el-color-primary);
-    color: white;
+    background: white;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 10%) !important;
+    color: #1d1d1f;
+    font-weight: 600;
   }
 
   :deep(.el-radio-button:focus-within .el-radio-button__inner) {

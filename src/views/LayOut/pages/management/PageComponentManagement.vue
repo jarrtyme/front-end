@@ -309,7 +309,8 @@
       title="选择媒体"
       :close-on-click-modal="false"
       :confirm-loading="mediaLoading"
-      confirm-text="确定"
+      :confirm-disabled="!selectedMedia"
+      confirm-text="使用素材"
       @confirm="confirmMediaSelection"
     >
       <div class="media-selector">
@@ -337,14 +338,19 @@
             :key="media._id"
             class="media-item"
             :class="{ selected: selectedMedia?._id === media._id }"
+            role="button"
+            tabindex="0"
+            :aria-pressed="selectedMedia?._id === media._id"
             @click="selectMedia(media)"
+            @keydown.enter.prevent="selectMedia(media)"
+            @keydown.space.prevent="selectMedia(media)"
           >
             <!-- 图片预览 -->
             <el-image
               v-if="media.type === FILE_TYPES.IMAGE"
               :src="getMediaUrl(media.url)"
               fit="cover"
-              style="width: 100%; height: 150px"
+              class="media-preview"
             >
               <template #error>
                 <div class="image-error">
@@ -356,21 +362,13 @@
             <video
               v-else-if="media.type === FILE_TYPES.VIDEO"
               :src="getMediaUrl(media.url)"
-              style="width: 100%; height: 150px; object-fit: cover"
+              class="media-preview"
+              muted preload="metadata"
             />
             <!-- 其他类型预览 -->
             <div
               v-else
-              class="media-placeholder"
-              style="
-                width: 100%;
-                height: 150px;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                background: rgba(255, 255, 255, 0.05);
-                border-radius: 4px;
-              "
+              class="media-preview media-placeholder"
             >
               <div style="text-align: center">
                 <el-icon style="font-size: 32px; color: var(--el-text-color-secondary)">
@@ -406,17 +404,6 @@
           />
         </div>
       </div>
-      <template #footer>
-        <el-button @click="mediaSelectorVisible = false">取消</el-button>
-        <el-button
-          type="primary"
-          :loading="mediaLoading"
-          :disabled="!selectedMedia"
-          @click="confirmMediaSelection"
-        >
-          确定
-        </el-button>
-      </template>
     </ModernDialog>
   </div>
 </template>
@@ -1010,35 +997,38 @@ const handlePageChange = val => {
 
     .media-list {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
-      gap: 15px;
-      min-height: 200px;
-      max-height: 500px;
-      overflow-y: auto;
-      padding: 10px;
+      grid-template-columns: repeat(auto-fill, minmax(min(132px, 100%), 1fr));
+      gap: 12px;
+      min-height: 120px;
+      padding: 2px;
     }
 
     .media-item {
       border: 2px solid transparent;
       border-radius: 16px;
       overflow: hidden;
+      min-width: 0;
+      padding: 7px;
+      background: #f5f5f7;
       cursor: pointer;
-      transition: all 0.3s;
+      transition: background-color .18s, border-color .18s;
 
-      &:hover {
-        border-color: #409eff;
-      }
-
-      &.selected {
-        border-color: #409eff;
-        box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
-      }
+      &:hover { background: #ebedf1; }
+      &:focus-visible { outline: 2px solid #0071e3; outline-offset: 2px; }
+      &.selected { border-color: #0071e3; background: #eef5ff; }
     }
 
-    .media-item-info {
-      padding: 8px;
-      background-color: #fff;
+    .media-preview {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1.12;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #e8e8ed;
+      object-fit: cover;
     }
+    .media-placeholder { display: grid; place-items: center; }
+    .media-item-info { padding: 8px 2px 2px; }
 
     .media-item-name {
       font-size: 12px;
@@ -1052,7 +1042,13 @@ const handlePageChange = val => {
     .media-pagination {
       margin-top: 20px;
       display: flex;
-      justify-content: flex-end;
+      justify-content: center;
+      :deep(.el-pagination) { flex-wrap: wrap; justify-content: center; gap: 6px; }
+    }
+    @media (max-width: 420px) {
+      .media-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .media-item { padding: 5px; }
+      .media-filter > * { flex: 1 1 130px; min-width: 0; }
     }
   }
 }

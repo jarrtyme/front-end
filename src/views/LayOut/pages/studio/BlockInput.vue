@@ -46,28 +46,45 @@
             @update:model-value="setField(file, field, $event)" />
         </details>
       </div>
-      <el-dialog v-model="show" title="选择素材" append-to-body width="min(92vw,680px)">
+      <ModernDialog
+        v-model="show"
+        title="选择素材"
+        append-to-body
+        width="min(780px,94vw)"
+        :close-on-click-modal="false"
+        :confirm-disabled="loading || !pendingFiles.length"
+        :confirm-text="type.single ? '使用素材' : pendingFiles.length ? '添加 ' + pendingFiles.length + ' 项' : '添加素材'"
+        @confirm="confirmSelection"
+      >
         <div class="asset-filter">
           <MediaGroupSelect v-model="groupFilter" :groups="groups" :loading="groupLoading" @change="filterGroup" />
+          <span>{{ total }} 个素材</span>
         </div>
         <div v-loading="loading" class="assets">
           <button
             v-for="asset in assets"
             :key="asset.path"
-            @click="choose(asset.path)"
+            type="button"
+            class="asset-tile"
+            :class="{ chosen: pendingFiles.includes(asset.path), existing: isExisting(asset.path) }"
+            :aria-pressed="pendingFiles.includes(asset.path)"
+            :disabled="isExisting(asset.path)"
+            @click="toggleSelection(asset.path)"
             :title="asset.filename"
           >
-            <img v-if="isImage(asset.path)" :src="assetUrl(asset.path)" alt="" />
-            <video v-else :src="assetUrl(asset.path)" muted preload="metadata" />
-            <span>{{ asset.filename }}</span>
+            <div class="asset-thumbnail">
+              <img v-if="isImage(asset.path)" :src="assetUrl(asset.path)" alt="" loading="lazy" />
+              <video v-else :src="assetUrl(asset.path)" muted preload="metadata" />
+              <span v-if="pendingFiles.includes(asset.path) || isExisting(asset.path)" class="asset-check">
+                <el-icon><Check /></el-icon>
+              </span>
+            </div>
+            <span class="asset-name">{{ asset.filename }}</span>
           </button>
         </div>
-        <el-empty
-          v-if="!loading && !assets.length"
-          description="本页没有匹配的素材，可以先上传。"
-        />
+        <el-empty v-if="!loading && !assets.length" :image-size="78" description="此分组暂无素材" />
         <AdminPagination v-if="total > 0" variant="media" :total="total" :page-size="pageSize" :current-page="page" @current-change="changePage" @size-change="changeSize" />
-      </el-dialog>
+      </ModernDialog>
     </template>
   </section>
 </template>
@@ -77,7 +94,8 @@ import '@wangeditor/editor/dist/css/style.css'
 import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
 import { gradientKey } from '@/components/gradientText'
 import { articleHtml } from '@/components/articleHtml'
-import { VideoPlay } from '@element-plus/icons-vue'
+import { VideoPlay, Check } from '@element-plus/icons-vue'
+import ModernDialog from '@/components/ModernDialog.vue'
 import MediaGroupSelect from '@/components/MediaGroupSelect.vue'
 import AdminPagination from '@/components/AdminPagination.vue'
 import { useMediaGroups } from '@/composables/useMediaGroups'
@@ -94,6 +112,7 @@ const input = ref(),
   page = ref(1), pageSize = ref(24)
 const { groups, groupLoading, loadGroups } = useMediaGroups()
 const groupFilter = ref('all')
+const pendingFiles = ref([])
 const uploadGroup = ref('ungrouped')
 onMounted(loadGroups)
 const type = computed(() => definition(props.value.kind))
@@ -217,12 +236,34 @@ function changePage(value) {
 function open() {
   page.value = 1
   groupFilter.value = 'all'
+  pendingFiles.value = []
   show.value = true
   loadGroups()
   browse()
 }
-function choose(path) {
-  append([path])
+const isExisting = path => !type.value.single && props.value.files.includes(path)
+function toggleSelection(path) {
+  if (isExisting(path)) return
+  if (type.value.single) {
+    pendingFiles.value = pendingFiles.value.includes(path) ? [] : [path]
+  } else if (pendingFiles.value.includes(path)) {
+    pendingFiles.value = pendingFiles.value.filter(file => file !== path)
+  } else {
+    if (new Set([...props.value.files, ...pendingFiles.value, path]).size > 30) {
+      ElMessage.warning('每个组件最多 30 个素材')
+      return
+    }
+    pendingFiles.value = [...pendingFiles.value, path]
+  }
+}
+function confirmSelection() {
+  if (!pendingFiles.value.length || loading.value) return
+  if (!type.value.single && new Set([...props.value.files, ...pendingFiles.value]).size > 30) {
+    ElMessage.warning('每个组件最多 30 个素材')
+    return
+  }
+  append(pendingFiles.value)
+  pendingFiles.value = []
   show.value = false
 }
 </script>
@@ -276,8 +317,7 @@ function choose(path) {
   object-fit: cover;
   border-radius: 12px;
 }
-.file span,
-.assets span {
+.file span {
   display: block;
   white-space: nowrap;
   overflow: hidden;
@@ -285,7 +325,7 @@ function choose(path) {
   flex: 1;
   font-size: 12px;
 }
-button:not(.el-button) {
+.file button:not(.el-button) {
   border: 0;
   background: #f5f5f7;
   color: #0066cc;
@@ -293,21 +333,44 @@ button:not(.el-button) {
   cursor: pointer;
   padding: 10px;
 }
- .upload-label { font-size: 13px; color: var(--el-text-color-secondary); }
-.asset-filter { margin-bottom: 14px; }
+.upload-label { font-size: 13px; color: var(--el-text-color-secondary); }
+.asset-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; justify-content: space-between; margin-bottom: 16px; }
+.asset-filter > span { color: #6e6e73; font-size: 13px; }
 .assets {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(124px, 100%), 1fr));
+  gap: 12px;
   margin-bottom: 16px;
 }
-.assets img,
-.assets video {
-  width: 100%;
-  aspect-ratio: 1.2;
-  border-radius: 10px;
-  object-fit: cover;
+.asset-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px;
+  background: #f5f5f7;
+  border: 2px solid transparent;
+  border-radius: 16px;
+  cursor: pointer;
+  text-align: left;
+  color: #1d1d1f;
 }
+.asset-tile:not(:disabled):hover { background: #ebedf1; }
+.asset-tile.chosen { border-color: #0071e3; background: #eef5ff; }
+.asset-tile:focus-visible { outline: 2px solid #0071e3; outline-offset: 2px; }
+.asset-tile.existing { cursor: default; }
+.asset-thumbnail { position: relative; width: 100%; aspect-ratio: 1.12; overflow: hidden; border-radius: 10px; background: #e8e8ed; }
+.asset-thumbnail img, .asset-thumbnail video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.asset-name { display: block; width: 100%; padding-inline: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.asset-check { position: absolute; right: 5px; top: 5px; display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: #0071e3; color: white; border: 2px solid white; }
+.asset-tile.existing .asset-check { background: #77777c; }
+:deep(.el-pagination) { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 420px) {
+  .assets { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .asset-tile { padding: 5px; }
+  .asset-filter :deep(.media-group-select) { flex: 1 1 130px; }
+}
+
 p {
   font-size: 14px;
   color: #6e6e73;

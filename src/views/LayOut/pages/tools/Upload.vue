@@ -3,19 +3,42 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <span>文件管理</span>
-          <el-button type="primary" @click="loadFileList" :loading="loading" :icon="Refresh">
-            刷新列表
-          </el-button>
+          <div class="page-heading">
+            <h2>我的素材</h2>
+            <span>{{ pagination.total }} 个素材</span>
+          </div>
+          <el-button round :loading="loading" :icon="Refresh" @click="loadFileList">刷新</el-button>
         </div>
       </template>
 
-      <div class="group-toolbar">
-        <MediaGroupSelect v-model="groupFilter" :groups="groups" :loading="groupLoading" @change="changeGroup" />
-        <el-button @click="openGroupManager">管理分组</el-button>
+      <div class="upload-strip">
+        <div class="upload-settings">
+          <div class="upload-target">
+            <label>上传到</label>
+            <MediaGroupSelect v-model="uploadGroup" :groups="groups" target :loading="groupLoading" label="上传目标分组" />
+          </div>
+          <p class="upload-hint">单个文件最大 100 MB，单次最多 200 个</p>
+        </div>
+        <FileUpload
+          ref="fileUploadRef"
+          class="upload-control"
+          :group-id="uploadGroup"
+          file-type="all"
+          :max-size="100"
+          :max-count="200"
+          :multiple="true"
+          :drag="false"
+          :show-tip="false"
+          button-text="上传素材"
+          @success="handleFileSuccess"
+        />
       </div>
-      <!-- 文件列表筛选和上传 -->
-      <div class="filter-section">
+
+      <div class="library-toolbar">
+        <div class="group-toolbar">
+          <MediaGroupSelect v-model="groupFilter" :groups="groups" :loading="groupLoading" @change="changeGroup" />
+          <el-button round :icon="Folder" @click="openGroupManager">管理分组</el-button>
+        </div>
         <FileFilter
           :filter-type="filterType"
           :description-search="descriptionSearch"
@@ -23,34 +46,19 @@
           @search="reloadFromStart"
           @input-change="descriptionSearch = $event"
         />
-        <BatchActions
-          :selected-files="selectedFiles"
-          :batch-deleting="batchDeleting"
-          :batch-adding-description="batchDescriptionLoading"
-          @batch-delete="handleBatchDelete"
-          @open-batch-description-dialog="handleOpenBatchDescriptionDialog"
-        >
-          <el-button v-if="selectedFiles.length" type="primary" plain @click="openMove(selectedFiles)">移动分组 ({{ selectedFiles.length }})</el-button>
-          <div class="upload-group">
-            <span>上传到</span>
-            <MediaGroupSelect v-model="uploadGroup" :groups="groups" target :loading="groupLoading" label="上传目标分组" />
-          </div>
-          <FileUpload
-            ref="fileUploadRef"
-            :group-id="uploadGroup"
-            file-type="all"
-            :max-size="100"
-            :max-count="200"
-            :multiple="true"
-            :drag="false"
-            button-text="上传文件"
-            @success="handleFileSuccess"
-          />
-        </BatchActions>
       </div>
 
-      <!-- 文件列表 -->
-      <el-divider>文件列表</el-divider>
+      <BatchActions
+        v-if="selectedFiles.length"
+        :selected-files="selectedFiles"
+        :batch-deleting="batchDeleting"
+        :batch-adding-description="batchDescriptionLoading"
+        @batch-delete="handleBatchDelete"
+        @open-batch-description-dialog="handleOpenBatchDescriptionDialog"
+      >
+        <el-button type="primary" round @click="openMove(selectedFiles)">移动分组</el-button>
+      </BatchActions>
+
       <FileListTable
         :file-list="fileList"
         :loading="loading"
@@ -69,9 +77,24 @@
     </el-card>
 
     <MediaGroupManager v-model="groupManagerVisible" :groups="groups" :loading="groupLoading" @changed="groupChanged" />
-    <ModernDialog v-model="moveVisible" title="移动素材分组" width="min(440px,94vw)" :confirm-loading="moving" confirm-text="移动" @confirm="confirmMove">
-      <p>将 {{ movePaths.length }} 个素材移动到：</p>
-      <MediaGroupSelect v-model="moveTarget" :groups="groups" target :loading="groupLoading" label="目标分组" />
+    <ModernDialog
+      v-model="moveVisible"
+      title="移动素材"
+      width="min(440px,94vw)"
+      :close-on-click-modal="false"
+      :confirm-loading="moving"
+      :confirm-disabled="groupLoading || !movePaths.length"
+      confirm-text="移至分组"
+      @confirm="confirmMove"
+    >
+      <div class="move-summary">
+        <div class="move-icon"><el-icon :size="22"><Folder /></el-icon></div>
+        <div><strong>已选择 {{ movePaths.length }} 个素材</strong><span>移动后原文件及引用保持不变。</span></div>
+      </div>
+      <div class="move-target">
+        <label>目标分组</label>
+        <MediaGroupSelect v-model="moveTarget" :groups="groups" target :loading="groupLoading" :disabled="moving" label="目标分组" />
+      </div>
     </ModernDialog>
 
     <!-- 管理描述对话框 -->
@@ -138,7 +161,7 @@ import { moveMediaGroup } from '@/api/mediaGroups'
 import { useListLoader } from '@/composables/useListLoader'
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Refresh } from '@element-plus/icons-vue'
+import { Refresh, Folder } from '@element-plus/icons-vue'
 import { getFileList, deleteFile, deleteFiles } from '@/api/upload'
 import {
   createMedia,
@@ -797,30 +820,53 @@ const handleMarkdownSave = () => {
 
 <style lang="scss" scoped>
 .file-manager-page {
-  .card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-weight: 600;
-    font-size: 16px;
-  }
+  .card-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  .page-heading { display: grid; gap: 3px; min-width: 0; }
+  .page-heading h2 { margin: 0; font-size: clamp(22px, 3vw, 28px); font-weight: 650; letter-spacing: -.035em; color: #1d1d1f; }
+  .page-heading > span, .upload-hint { font-size: 13px; color: #6e6e73; }
+  .card-header .el-button { margin: 0; min-height: 40px; }
 
-  .group-toolbar, .upload-group {
-    display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
-  }
-  .group-toolbar { margin-bottom: 16px; }
-  .upload-group span { font-size: 13px; white-space: nowrap; color: var(--el-text-color-secondary); }
-  .filter-section {
+  .upload-strip {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    margin-bottom: 20px;
+    justify-content: space-between;
+    gap: 14px 20px;
     flex-wrap: wrap;
-    gap: 16px;
+    padding: 18px 20px;
+    margin-bottom: 24px;
+    border-radius: 18px;
+    background: #f5f5f7;
   }
-
-  .el-divider {
-    margin: 20px 0;
+  .upload-settings { min-width: 0; flex: 1 1 240px; }
+  .upload-target { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .upload-target label { font-weight: 600; font-size: 14px; color: #1d1d1f; }
+  .upload-target :deep(.media-group-select) { flex: 1 1 140px; max-width: 240px; }
+  .upload-hint { margin: 8px 0 0; line-height: 1.5; }
+  .upload-control { width: auto; min-width: 0; max-width: 100%; }
+  .upload-control :deep(.el-button) { border-radius: 999px; min-height: 44px; padding-inline: 20px; margin: 0; }
+  .upload-control :deep(.el-upload-list) { max-width: min(100%, 260px); }
+  .library-toolbar { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; margin-bottom: 18px; }
+  .group-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+  .group-toolbar .el-button { min-height: 44px; margin: 0; }
+  .group-toolbar :deep(.media-group-select) { width: clamp(130px, 15vw, 200px); }
+  .move-summary { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+  .move-icon { width: 48px; height: 48px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 14px; color: #0066cc; background: #eef5ff; }
+  .move-summary > div:last-child { min-width: 0; display: grid; gap: 4px; }
+  .move-summary strong { font-size: 15px; color: #1d1d1f; }
+  .move-summary span { font-size: 13px; color: #6e6e73; }
+  .move-target { display: grid; gap: 8px; }
+  .move-target label { font-size: 14px; font-weight: 600; color: #1d1d1f; }
+  .move-target :deep(.media-group-select) { width: 100%; }
+}
+@media (max-width: 600px) {
+  .file-manager-page {
+    .card-header { flex-wrap: nowrap; gap: 10px; }
+    .upload-strip { padding: 14px; gap: 12px; }
+    .upload-settings { flex-basis: 100%; }
+    .upload-target :deep(.media-group-select) { max-width: none; }
+    .upload-control { margin-left: auto; }
+    .group-toolbar { width: 100%; }
+    .group-toolbar :deep(.media-group-select) { flex: 1 1 125px; width: auto; }
   }
 }
 </style>

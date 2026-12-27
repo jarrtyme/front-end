@@ -27,8 +27,8 @@
 // 我们需要在组件上直接覆盖这些变量
 
 .el-overlay {
-  background-color: rgb(24 25 30 / 36%);
-  backdrop-filter: blur(12px) saturate(120%);
+  background-color: rgb(24 25 30 / 32%);
+  backdrop-filter: blur(8px) saturate(120%);
 }
 
 .el-overlay-dialog {
@@ -40,10 +40,11 @@
 
 .el-overlay-dialog .el-dialog,
 .el-message-box {
-  --dialog-padding: clamp(20px, 3vw, 32px);
+  --dialog-padding: clamp(18px, 3vw, 28px);
+  --dialog-action-gap: 10px;
   background: #fff;
   border: 0;
-  border-radius: 26px;
+  border-radius: 24px;
   padding: 0;
   color: #1d1d1f;
   overflow: hidden;
@@ -70,7 +71,7 @@
 .el-dialog .el-dialog__header,
 .el-message-box .el-message-box__header {
   position: relative;
-  padding: 26px calc(var(--dialog-padding) + 48px) 18px var(--dialog-padding);
+  padding: 24px calc(var(--dialog-padding) + 42px) 16px var(--dialog-padding);
   margin: 0;
   flex-shrink: 0;
 }
@@ -87,8 +88,8 @@
 
 .el-dialog .el-dialog__headerbtn,
 .el-message-box .el-message-box__headerbtn {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   top: 20px;
   right: var(--dialog-padding);
   border-radius: 50%;
@@ -102,7 +103,7 @@
 
 .el-dialog .el-dialog__body,
 .el-message-box .el-message-box__content {
-  padding: 8px var(--dialog-padding) 24px;
+  padding: 4px var(--dialog-padding) 24px;
   color: #353538;
   font-size: 15px;
   line-height: 1.55;
@@ -112,8 +113,8 @@
 }
 
 .el-message-box {
-  width: min(440px, 92vw);
-  max-height: 90dvh;
+  width: min(440px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
   display: flex;
   flex-direction: column;
   text-align: left;
@@ -233,9 +234,11 @@
   display: flex;
   justify-content: flex-end;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--dialog-action-gap);
   flex-shrink: 0;
-  padding: 0 var(--dialog-padding) calc(24px + env(safe-area-inset-bottom));
+  padding: 16px var(--dialog-padding) calc(16px + env(safe-area-inset-bottom));
+  border-top: 1px solid #e9e9ed;
+  background: #fafafa;
 
   .footer-slot,
   .footer-default {
@@ -249,12 +252,12 @@
   .el-button {
     margin: 0;
     flex: 0 0 auto;
-    min-width: min(88px, 100%);
+    min-width: min(84px, 100%);
     width: max-content;
     max-width: 100%;
     height: auto;
     min-height: 44px;
-    padding: 10px 22px;
+    padding: 10px 20px;
     border: 0;
     border-radius: 999px;
     font-size: 15px;
@@ -281,10 +284,16 @@
     &:hover { background: #e1e1e6; }
   }
 
-  .el-button--danger:not(.is-disabled) {
+  .el-button--danger:not(.is-disabled, .is-plain) {
     background: #cf3029;
     color: white;
     &:hover { background: #b42722; }
+  }
+
+  .el-button--danger.is-plain:not(.is-disabled) {
+    background: #fff0ef;
+    color: #bf241c;
+    &:hover { background: #ffe1de; }
   }
 
   .el-button--primary:not(.is-disabled, .el-button--danger) {
@@ -293,11 +302,20 @@
     &:hover { background: #0064cc; }
   }
 
+  .el-button.is-disabled:not(.is-loading) {
+    background: #e8e8ed;
+    color: #86868b;
+  }
+
+  .el-button.is-loading {
+    cursor: progress;
+  }
+
   // 按钮按文字宽度排布，空间不足时将整个按钮移至下一行。
   @container (max-width: 400px) {
     .el-button {
-      min-width: min(64px, 100%);
-      padding-inline: 12px;
+      min-width: min(72px, 100%);
+      padding-inline: 16px;
       font-size: 14px;
     }
   }

@@ -29,5 +29,13 @@ defineEmits(['update:modelValue', 'change'])
 </script>
 
 <style scoped>
-.media-group-select { width: min(100%, 210px); min-width: 136px; }
+ .media-group-select { width: min(100%, 220px); min-width: 0; }
+.media-group-select :deep(.el-select__wrapper) {
+  border-radius: 12px;
+  min-height: 44px;
+  padding-inline: 13px 15px;
+  box-shadow: inset 0 0 0 1px #d2d2d7;
+}
+.media-group-select :deep(.el-select__wrapper.is-focused) { box-shadow: inset 0 0 0 2px #0071e3; }
+.media-group-select :deep(.el-select__selection) { min-width: 0; }
 </style>

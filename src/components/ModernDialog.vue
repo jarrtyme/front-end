@@ -49,8 +49,8 @@
         <slot name="footer"></slot>
       </div>
       <div v-else class="footer-default">
-        <el-button :disabled="confirmLoading" @click="requestClose">取消</el-button>
-        <el-button type="primary" :loading="confirmLoading" @click="handleConfirm">
+        <el-button :disabled="confirmLoading" @click="requestClose">{{ cancelText }}</el-button>
+        <el-button type="primary" :loading="confirmLoading" :disabled="confirmDisabled" @click="handleConfirm">
           {{ confirmText }}
         </el-button>
       </div>
@@ -103,6 +103,8 @@ const props = defineProps({
     default: null
   },
   hideFooter: Boolean,
+  cancelText: { type: String, default: '取消' },
+  confirmDisabled: Boolean,
   // 确认按钮文本
   confirmText: {
     type: String,
@@ -147,7 +149,7 @@ const handleImageClick = (image, index) => {
 
 // 处理确认按钮点击
 const handleConfirm = () => {
-  if (!props.confirmLoading) emit('confirm')
+  if (!props.confirmLoading && !props.confirmDisabled) emit('confirm')
 }
 </script>
 

@@ -34,7 +34,7 @@
         {{ buttonText }}
       </el-button>
     </template>
-    <template #tip v-if="computedTip">
+    <template #tip v-if="showTip && computedTip">
       <div class="el-upload__tip">{{ computedTip }}</div>
     </template>
   </el-upload>
@@ -86,6 +86,7 @@ const props = defineProps({
     type: String,
     default: ''
   },
+  showTip: { type: Boolean, default: true },
   // 提示文本
   tip: {
     type: String,
