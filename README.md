@@ -47,3 +47,9 @@ npm run dev
 运行 `npm run build` 生成 dist。部署到 wulalaluo.top 时参考 [Nginx 配置](nginx.locations.conf)，将 /api/ 转发给后端，其他页面回退到 index.html。刷新分享页报 404 时先检查回退配置。
 
 前端 Git 分支为 main，后端为 master。两个仓库分别提交和同步。
+
+## 自动发布
+
+[Cloud CI](.github/workflows/cloud-ci.yml) 在拉取请求和推送到 `main` 时执行生产构建并检查 dist/index.html。仅推送到 `main`、检查通过且仓库变量 `GREEN_DEPLOY_ENABLED` 为 `true` 时才会触发生产部署，包括仅修改文档的推送。手动运行工作流只执行检查。
+
+在 [Actions](https://github.com/jarrtyme/front-end/actions/workflows/cloud-ci.yml) 中按提交 SHA 查看 `deploy` 任务。若显示 skipped，说明该次运行跳过了发布。
