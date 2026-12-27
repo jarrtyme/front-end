@@ -1,0 +1,52 @@
+name: Cloud CI
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: test -s dist/index.html
+  deploy:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.GREEN_DEPLOY_ENABLED == 'true'
+    environment: production
+    concurrency: production
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Request deployment of verified revision
+        env:
+          KEY: ${{ secrets.GREEN_DEPLOY_KEY }}
+          HOST_KEYS: ${{ secrets.GREEN_KNOWN_HOSTS }}
+          HOST: ${{ vars.GREEN_HOST }}
+          USERNAME: ${{ vars.GREEN_USER }}
+          PORT: ${{ vars.GREEN_PORT || '22' }}
+        run: |
+          set -euo pipefail
+          [[ "$HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ && "$USERNAME" =~ ^[a-z_][a-z0-9_-]*$ && "$PORT" =~ ^[0-9]+$ ]]
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$KEY" > "$d/key"
+          printf '%s\n' "$HOST_KEYS" > "$d/hosts"
+          ssh -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$d/hosts" -i "$d/key" -p "$PORT" "$USERNAME@$HOST" \
+            "deploy-front-end $GITHUB_SHA"
