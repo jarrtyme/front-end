@@ -22,6 +22,14 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - name: Restore missing Linux native dependencies from locked versions
+        run: |
+          if ! node -e "require('rollup')" 2>/dev/null; then
+            version=$(node -p "require('./node_modules/rollup/package.json').version")
+            npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/native" "@rollup/rollup-linux-x64-gnu@$version"
+            mkdir -p node_modules/@rollup
+            cp -R "$RUNNER_TEMP/native/node_modules/@rollup/rollup-linux-x64-gnu" node_modules/@rollup/
+          fi
       - run: npm run build
       - run: test -s dist/index.html
   deploy:
