@@ -39,7 +39,7 @@ export function deleteFiles(files) {
  * @param {FileList|File[]|File} files - 要上传的文件（单个或多个）
  * @returns {Promise}
  */
-export function uploadFiles(files) {
+export function uploadFiles(files, groupId = null) {
   const formData = new FormData()
 
   // 将文件添加到 FormData（统一使用 files 字段名）
@@ -57,7 +57,8 @@ export function uploadFiles(files) {
   }
 
   // 使用统一的 upload 方法
-  return upload('/uploads', formData)
+  const url = groupId && groupId !== 'ungrouped' ? '/uploads?groupId=' + encodeURIComponent(groupId) : '/uploads'
+  return upload(url, formData)
 }
 
 /**

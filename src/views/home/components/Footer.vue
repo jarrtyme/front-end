@@ -35,7 +35,7 @@ const DEFAULT_LINES = [
   '为每一个平凡的日子，披上战袍',
   '你的日常，值得被郑重对待'
 ]
-const DEFAULT_SIGNATURE = '© 2024 OOTD Rebellion. Your Style, Your Echo.'
+const DEFAULT_SIGNATURE = '© 2024 wulalaluo. Your Style, Your Echo.'
 
 const extractDescriptions = item => {
   if (!item) return []

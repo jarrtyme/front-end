@@ -56,5 +56,7 @@ const handleOpenBatchDescriptionDialog = () => {
   display: flex;
   align-items: center;
   gap: 12px;
+  flex-wrap: wrap;
+  .el-button { margin-left: 0; }
 }
 </style>

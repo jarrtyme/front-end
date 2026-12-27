@@ -10,6 +10,10 @@
         </div>
       </template>
 
+      <div class="group-toolbar">
+        <MediaGroupSelect v-model="groupFilter" :groups="groups" :loading="groupLoading" @change="changeGroup" />
+        <el-button @click="openGroupManager">管理分组</el-button>
+      </div>
       <!-- 文件列表筛选和上传 -->
       <div class="filter-section">
         <FileFilter
@@ -26,8 +30,14 @@
           @batch-delete="handleBatchDelete"
           @open-batch-description-dialog="handleOpenBatchDescriptionDialog"
         >
+          <el-button v-if="selectedFiles.length" type="primary" plain @click="openMove(selectedFiles)">移动分组 ({{ selectedFiles.length }})</el-button>
+          <div class="upload-group">
+            <span>上传到</span>
+            <MediaGroupSelect v-model="uploadGroup" :groups="groups" target :loading="groupLoading" label="上传目标分组" />
+          </div>
           <FileUpload
             ref="fileUploadRef"
+            :group-id="uploadGroup"
             file-type="all"
             :max-size="100"
             :max-count="200"
@@ -45,6 +55,8 @@
         :file-list="fileList"
         :loading="loading"
         :pagination="pagination"
+        :groups="groups"
+        @move="openMove([$event])"
         @selection-change="handleSelectionChange"
         @page-change="handlePageChange"
         @size-change="handleSizeChange"
@@ -55,6 +67,12 @@
         @edit-markdown="handleEditMarkdown"
       />
     </el-card>
+
+    <MediaGroupManager v-model="groupManagerVisible" :groups="groups" :loading="groupLoading" @changed="groupChanged" />
+    <ModernDialog v-model="moveVisible" title="移动素材分组" width="min(440px,94vw)" :confirm-loading="moving" confirm-text="移动" @confirm="confirmMove">
+      <p>将 {{ movePaths.length }} 个素材移动到：</p>
+      <MediaGroupSelect v-model="moveTarget" :groups="groups" target :loading="groupLoading" label="目标分组" />
+    </ModernDialog>
 
     <!-- 管理描述对话框 -->
     <DescriptionDialog
@@ -113,6 +131,10 @@
 </template>
 
 <script setup>
+import MediaGroupSelect from '@/components/MediaGroupSelect.vue'
+import MediaGroupManager from '@/components/MediaGroupManager.vue'
+import { useMediaGroups } from '@/composables/useMediaGroups'
+import { moveMediaGroup } from '@/api/mediaGroups'
 import { useListLoader } from '@/composables/useListLoader'
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -147,6 +169,55 @@ const loading = ref(false)
 const fileList = ref([])
 // 筛选类型
 const filterType = ref('')
+const { groups, groupLoading, loadGroups } = useMediaGroups()
+const groupFilter = ref('all')
+const uploadGroup = ref('ungrouped')
+const groupManagerVisible = ref(false)
+const moveVisible = ref(false)
+const movePaths = ref([])
+const moveTarget = ref('ungrouped')
+const moving = ref(false)
+
+function changeGroup(value) {
+  uploadGroup.value = value === 'all' ? 'ungrouped' : value
+  reloadFromStart()
+}
+function openGroupManager() {
+  groupManagerVisible.value = true
+  loadGroups()
+}
+async function groupChanged({ kind, id }) {
+  await loadGroups()
+  if (kind === 'delete') {
+    if (groupFilter.value === id) groupFilter.value = 'all'
+    if (uploadGroup.value === id) uploadGroup.value = 'ungrouped'
+  } else if (kind === 'create') {
+    groupFilter.value = id
+    uploadGroup.value = id
+  }
+  reloadFromStart()
+}
+function openMove(files) {
+  movePaths.value = files.map(file => file.path)
+  moveTarget.value = files[0]?.groupId || 'ungrouped'
+  moveVisible.value = true
+  loadGroups()
+}
+async function confirmMove() {
+  if (moving.value || !movePaths.value.length) return
+  moving.value = true
+  try {
+    const response = await moveMediaGroup(movePaths.value, moveTarget.value === 'ungrouped' ? null : moveTarget.value)
+    if (response.code !== 200) throw new Error(response.message || '移动失败')
+    ElMessage.success('已移动 ' + response.data.count + ' 个素材')
+    moveVisible.value = false
+    await reloadFromStart()
+  } catch (error) {
+    ElMessage.error(error.message || '移动失败')
+  } finally {
+    moving.value = false
+  }
+}
 // 描述搜索关键字
 const descriptionSearch = ref('')
 // 选中的文件
@@ -186,6 +257,7 @@ const loadFileList = useListLoader(loading, () => getFileList({
   page: pagination.value.page,
   limit: pagination.value.limit,
   fileType: filterType.value || undefined,
+  groupId: groupFilter.value,
   description: descriptionSearch.value.trim() || undefined
 }), data => {
   fileList.value = data.list.map(file => ({
@@ -197,6 +269,7 @@ const loadFileList = useListLoader(loading, () => getFileList({
     fileType: file.fileType || getFileTypeFromName(file.filename || file.originalName),
     mimetype: file.mimetype,
     mediaId: file.mediaId || null,
+    groupId: file.groupId || null,
     isAddedToLibrary: file.isAddedToLibrary !== undefined ? file.isAddedToLibrary : false,
     descriptions: file.descriptions || []
   }))
@@ -235,6 +308,7 @@ const handleSelectionChange = selection => {
 
 // 初始化加载
 onMounted(() => {
+  loadGroups()
   loadFileList()
 })
 
@@ -257,8 +331,10 @@ const handleFileSuccess = async (response, file) => {
           response.message || (fileCount > 1 ? `成功上传 ${fileCount} 个文件!` : '文件上传成功!')
         ElMessage.success(message)
 
-        // 上传成功后自动刷新文件列表
-        await loadFileList()
+        // 若上传到其他分组，显示刚上传的素材所在分组。
+        const actualGroup = (response.data?.files?.[0] || response.data)?.groupId || 'ungrouped'
+        if (groupFilter.value !== 'all' && groupFilter.value !== actualGroup) groupFilter.value = actualGroup
+        await reloadFromStart()
 
         // 清空上传组件的文件列表，避免达到限制后无法继续上传
         if (fileUploadRef.value && fileUploadRef.value.clearFiles) {
@@ -729,6 +805,11 @@ const handleMarkdownSave = () => {
     font-size: 16px;
   }
 
+  .group-toolbar, .upload-group {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+  }
+  .group-toolbar { margin-bottom: 16px; }
+  .upload-group span { font-size: 13px; white-space: nowrap; color: var(--el-text-color-secondary); }
   .filter-section {
     display: flex;
     justify-content: space-between;

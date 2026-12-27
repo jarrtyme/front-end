@@ -50,6 +50,9 @@
         </template>
       </el-table-column>
       <el-table-column prop="name" label="文件名" min-width="180" show-overflow-tooltip />
+      <el-table-column label="分组" min-width="120">
+        <template #default="{ row }">{{ groups.find(group => group._id === row.groupId)?.name || '未分组' }}</template>
+      </el-table-column>
       <el-table-column prop="size" label="文件大小" width="120">
         <template #default="{ row }">
           {{ formatFileSize(row.size) }}
@@ -101,6 +104,7 @@
           >
             编辑
           </el-button>
+          <el-button type="primary" link size="small" @click="emit('move', row)">移动分组</el-button>
           <el-button type="danger" link size="small" @click="handleDelete(row)"> 删除 </el-button>
         </template>
       </el-table-column>
@@ -132,6 +136,7 @@ import {
 } from '@/config/fileType'
 
 defineProps({
+  groups: { type: Array, default: () => [] },
   fileList: {
     type: Array,
     default: () => []
@@ -147,6 +152,7 @@ defineProps({
 })
 
 const emit = defineEmits([
+  'move',
   'selection-change',
   'page-change',
   'size-change',

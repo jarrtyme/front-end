@@ -9,7 +9,7 @@ const homeRoutes = [
     component: () => import('@/views/home/Home.vue'),
     meta: {
       keepAlive: true,
-      title: 'ootd diary',
+      title: 'wulalaluo',
       requiresAuth: false // 首页不需要登录
     }
   },

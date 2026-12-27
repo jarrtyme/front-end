@@ -48,6 +48,7 @@ import { uploadFiles } from '@/api/upload'
 import { FILE_TYPE_RULES, FILE_TYPES } from '@/config/fileType'
 
 const props = defineProps({
+  groupId: { type: String, default: 'ungrouped' },
   // 文件类型限制：'image' | 'video' | 'document' | 'all'
   fileType: {
     type: String,
@@ -139,6 +140,7 @@ const isUploading = ref(false)
 const uploadTimer = ref(null)
 // 当前上传批次ID
 const currentBatchId = ref(null)
+let currentBatchGroup = 'ungrouped'
 
 // 文件类型验证规则（从配置文件获取，并根据 props 动态生成提示文本）
 const fileTypeRules = computed(() => {
@@ -212,6 +214,7 @@ const beforeUpload = file => {
   // 如果是多文件上传，生成批次ID（第一次选择文件时）
   if (props.multiple && !currentBatchId.value) {
     currentBatchId.value = Date.now()
+    currentBatchGroup = props.groupId
   }
 
   // 触发before-upload事件
@@ -225,7 +228,7 @@ const handleUpload = async options => {
 
   // 如果是多文件上传且有批次ID，将文件加入队列，延迟批量上传
   if (props.multiple && currentBatchId.value) {
-    uploadQueue.value.push({ file, onSuccess, onError, batchId: currentBatchId.value })
+    uploadQueue.value.push({ file, onSuccess, onError, batchId: currentBatchId.value, groupId: currentBatchGroup })
 
     // 清除之前的定时器
     if (uploadTimer.value) {
@@ -271,7 +274,7 @@ const processUploadQueue = async batchId => {
     const files = batchFiles.map(item => item.file)
 
     // 一次性上传所有文件
-    const response = await uploadFiles(files)
+    const response = await uploadFiles(files, batchFiles[0].groupId)
 
     if (!response) {
       // 所有文件都标记为失败
@@ -307,6 +310,7 @@ const processUploadQueue = async batchId => {
     })
   } finally {
     isUploading.value = false
+    if (uploadQueue.value.length) processUploadQueue(uploadQueue.value[0].batchId)
   }
 }
 
@@ -314,7 +318,7 @@ const processUploadQueue = async batchId => {
 const uploadSingleFile = async (file, onSuccess, onError) => {
   try {
     const fileKey = `${file.name}-${file.size}-${file.lastModified}`
-    const response = await uploadFiles([file])
+    const response = await uploadFiles([file], props.groupId)
 
     if (!response) {
       onError(new Error('上传失败：服务器未返回响应'))

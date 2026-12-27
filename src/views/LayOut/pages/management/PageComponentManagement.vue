@@ -314,6 +314,7 @@
     >
       <div class="media-selector">
         <div class="media-filter">
+          <MediaGroupSelect v-model="mediaGroupFilter" :groups="groups" :loading="groupLoading" @change="handleMediaSearch" />
           <AdminSearch v-model="mediaSearchKeyword" placeholder="搜索媒体" @search="handleMediaSearch" />
           <el-select
             v-model="mediaFilterType"
@@ -393,6 +394,7 @@
             </div>
           </div>
         </div>
+        <el-empty v-if="!mediaLoading && !mediaList.length" description="没有匹配的素材" />
         <div class="media-pagination" v-if="mediaTotal > 0">
           <AdminPagination
             v-model:current-page="mediaCurrentPage"
@@ -420,6 +422,8 @@
 </template>
 
 <script setup>
+import MediaGroupSelect from '@/components/MediaGroupSelect.vue'
+import { useMediaGroups } from '@/composables/useMediaGroups'
 import { useListLoader } from '@/composables/useListLoader'
 import AdminPagination from '@/components/AdminPagination.vue'
 import AdminTable from '@/components/AdminTable.vue'
@@ -498,6 +502,8 @@ const mediaPageSize = ref(getDefaultPageSize('media'))
 const mediaTotal = ref(0)
 const mediaSearchKeyword = ref('')
 const mediaFilterType = ref('')
+const mediaGroupFilter = ref('all')
+const { groups, groupLoading, loadGroups } = useMediaGroups()
 const selectedMedia = ref(null)
 const currentItemIndex = ref(-1)
 
@@ -785,6 +791,9 @@ const openMediaSelector = itemIndex => {
   currentItemIndex.value = itemIndex
   selectedMedia.value = null
   mediaSelectorVisible.value = true
+  mediaCurrentPage.value = DEFAULT_PAGE
+  mediaGroupFilter.value = 'all'
+  loadGroups()
   loadMediaList()
 }
 
@@ -793,6 +802,7 @@ const loadMediaList = useListLoader(mediaLoading, () => getMediaList({
   page: mediaCurrentPage.value,
   limit: mediaPageSize.value,
   type: mediaFilterType.value || undefined,
+  groupId: mediaGroupFilter.value,
   description: mediaSearchKeyword.value.trim() || undefined
 }), data => {
   mediaList.value = data.list
@@ -800,6 +810,8 @@ const loadMediaList = useListLoader(mediaLoading, () => getMediaList({
 })
 
 function handleMediaSearch() {
+  selectedMedia.value = null
+  mediaList.value = []
   mediaCurrentPage.value = DEFAULT_PAGE
   loadMediaList()
 }
@@ -844,12 +856,14 @@ const confirmMediaSelection = () => {
 
 // 媒体分页处理
 const handleMediaSizeChange = val => {
+  selectedMedia.value = null
   mediaPageSize.value = val
   mediaCurrentPage.value = 1
   loadMediaList()
 }
 
 const handleMediaPageChange = val => {
+  selectedMedia.value = null
   mediaCurrentPage.value = val
   loadMediaList()
 }

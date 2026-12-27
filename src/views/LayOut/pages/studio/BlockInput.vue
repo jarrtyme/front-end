@@ -14,6 +14,8 @@
           hidden
           @change="upload"
         />
+        <span class="upload-label">上传到</span>
+        <MediaGroupSelect v-model="uploadGroup" :groups="groups" target :loading="groupLoading" label="上传目标分组" />
         <el-button round type="primary" @click="input.click()">上传素材</el-button>
         <el-button round @click="open">我的素材</el-button>
       </div>
@@ -45,6 +47,9 @@
         </details>
       </div>
       <el-dialog v-model="show" title="选择素材" append-to-body width="min(92vw,680px)">
+        <div class="asset-filter">
+          <MediaGroupSelect v-model="groupFilter" :groups="groups" :loading="groupLoading" @change="filterGroup" />
+        </div>
         <div v-loading="loading" class="assets">
           <button
             v-for="asset in assets"
@@ -61,15 +66,7 @@
           v-if="!loading && !assets.length"
           description="本页没有匹配的素材，可以先上传。"
         />
-        <el-pagination
-          v-if="total > 24"
-          layout="prev,pager,next"
-          :pager-count="5"
-          :total="total"
-          :page-size="24"
-          v-model:current-page="page"
-          @current-change="browse"
-        />
+        <AdminPagination v-if="total > 0" variant="media" :total="total" :page-size="pageSize" :current-page="page" @current-change="changePage" @size-change="changeSize" />
       </el-dialog>
     </template>
   </section>
@@ -81,6 +78,10 @@ import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
 import { gradientKey } from '@/components/gradientText'
 import { articleHtml } from '@/components/articleHtml'
 import { VideoPlay } from '@element-plus/icons-vue'
+import MediaGroupSelect from '@/components/MediaGroupSelect.vue'
+import AdminPagination from '@/components/AdminPagination.vue'
+import { useMediaGroups } from '@/composables/useMediaGroups'
+import { useListLoader } from '@/composables/useListLoader'
 import { uploadFiles, getFileList } from '@/api/upload'
 import { assetUrl, definition } from '@/config/inlineBlocks'
 const props = defineProps({ value: { type: Object, required: true }, pages: Array })
@@ -90,7 +91,11 @@ const input = ref(),
   assets = ref([]),
   loading = ref(false),
   total = ref(0),
-  page = ref(1)
+  page = ref(1), pageSize = ref(24)
+const { groups, groupLoading, loadGroups } = useMediaGroups()
+const groupFilter = ref('all')
+const uploadGroup = ref('ungrouped')
+onMounted(loadGroups)
 const type = computed(() => definition(props.value.kind))
 const editor = shallowRef()
 const toolbar = { toolbarKeys: ['headerSelect', 'bold', 'italic', 'underline', 'color', gradientKey, 'bgColor', 'clearStyle', 'undo', 'redo'] }
@@ -177,7 +182,7 @@ async function upload(event) {
     return ElMessage.warning('请选择匹配的媒体类型')
   emit('uploading', true)
   try {
-    const { data } = await uploadFiles(files)
+    const { data } = await uploadFiles(files, uploadGroup.value)
     const paths = (data.files || [data]).map(file => file.path)
     if (paths.some(p => !/^\/uploads\/(images|videos)\//.test(p))) throw new Error('文件类型不匹配')
     append(paths)
@@ -187,25 +192,33 @@ async function upload(event) {
     emit('uploading', false)
   }
 }
-async function browse() {
-  loading.value = true
-  try {
-    const { data } = await getFileList({
-      page: page.value,
-      limit: 24,
-      fileType: fileType.value
-    })
-    assets.value = data.list.filter(a => ['image', 'video'].includes(a.fileType))
-    total.value = data.total
-  } catch (e) {
-    ElMessage.error(e.message)
-  } finally {
-    loading.value = false
-  }
+const browse = useListLoader(loading, () => getFileList({
+  page: page.value,
+  limit: pageSize.value,
+  fileType: fileType.value || 'media',
+  groupId: groupFilter.value
+}), data => {
+  assets.value = data.list
+  total.value = data.total
+})
+function filterGroup() {
+  page.value = 1
+  assets.value = []
+  browse()
+}
+function changeSize(value) {
+  pageSize.value = value
+  filterGroup()
+}
+function changePage(value) {
+  page.value = value
+  browse()
 }
 function open() {
   page.value = 1
+  groupFilter.value = 'all'
   show.value = true
+  loadGroups()
   browse()
 }
 function choose(path) {
@@ -280,6 +293,8 @@ button:not(.el-button) {
   cursor: pointer;
   padding: 10px;
 }
+ .upload-label { font-size: 13px; color: var(--el-text-color-secondary); }
+.asset-filter { margin-bottom: 14px; }
 .assets {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
