@@ -2,14 +2,13 @@
   <ModernDialog
     :model-value="visible"
     :title="title"
+    width="min(960px,94vw)"
+    hide-footer
     @update:model-value="handleUpdateVisible"
     @close="handleClose"
   >
-    <template #footer>
-      <div></div>
-    </template>
     <div class="video-preview-container">
-      <video :src="videoUrl" controls autoplay style="width: 100%; max-height: 70vh">
+      <video :src="videoUrl" controls playsinline autoplay style="width: 100%; max-height: 70vh">
         您的浏览器不支持视频播放
       </video>
     </div>
@@ -36,16 +35,11 @@ defineProps({
 
 const emit = defineEmits(['close', 'update:model-value'])
 
-const handleClose = () => {
-  emit('close')
-  emit('update:model-value', false)
-}
+const handleClose = () => emit('close')
 
 const handleUpdateVisible = value => {
   emit('update:model-value', value)
-  if (!value) {
-    emit('close')
-  }
+
 }
 </script>
 

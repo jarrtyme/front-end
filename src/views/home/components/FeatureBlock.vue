@@ -1,9 +1,16 @@
 <script setup>
 import { computed } from 'vue'
+import { richLines as parseLines, richParts } from '@/config/inlineBlocks'
 
 const props = defineProps({ block: { type: Object, required: true } })
 const lines = computed(() => props.block.inline.text.split('\n').map(line => line.trim()).filter(Boolean))
-const metrics = computed(() => lines.value.map(line => {
+const richLines = computed(() => parseLines(props.block.richHtml))
+
+const metrics = computed(() => lines.value.map((line, index) => {
+  if (richLines.value[index]) {
+    const [valueHtml, labelHtml] = richParts(richLines.value[index], 2)
+    return { valueHtml, labelHtml }
+  }
   const [value, ...label] = line.split(/[|｜]/)
   return { value: value.trim(), label: label.join(' ').trim() }
 }))
@@ -12,15 +19,24 @@ const metrics = computed(() => lines.value.map(line => {
 <template>
   <dl v-if="block.displayType === 'metrics'" class="metrics">
     <div v-for="(item, index) in metrics" :key="index">
-      <dt>{{ item.label }}</dt>
-      <dd>{{ item.value }}</dd>
+      <dt v-if="item.labelHtml" v-html="item.labelHtml"></dt>
+      <dt v-else>{{ item.label }}</dt>
+      <dd v-if="item.valueHtml" v-html="item.valueHtml"></dd>
+      <dd v-else>{{ item.value }}</dd>
     </div>
   </dl>
   <section v-else class="feature" :class="{ cover: block.displayType === 'spotlight' }">
     <img v-if="block.displayType === 'spotlight'" :src="block.items[0]?.media.url" alt="" />
+    <slot v-if="block.displayType === 'spotlight'" />
     <div class="copy">
+      <template v-if="richLines.length">
+        <h2 v-html="richLines[0].innerHTML"></h2>
+        <p v-for="(line, index) in richLines.slice(1)" :key="index" v-html="line.innerHTML"></p>
+      </template>
+      <template v-else>
       <h2>{{ lines[0] }}</h2>
       <p v-if="lines.length > 1">{{ lines.slice(1).join('\n') }}</p>
+      </template>
     </div>
   </section>
 </template>
@@ -42,33 +58,32 @@ const metrics = computed(() => lines.value.map(line => {
 }
 .copy {
   position: relative;
-  padding: 12cqw 7cqw;
+  padding: clamp(48px, 6cqw, 112px) 7cqw;
 }
 h2 {
   margin: 0;
-  font-size: clamp(30px, 9cqw, 92px);
+  font-size: clamp(36px, 5.8cqw, 88px);
   letter-spacing: -.045em;
   line-height: 1.1;
   font-weight: 700;
 }
-.feature:not(.cover) h2 {
-  background: linear-gradient(105deg, #1245ae, #8146bc 55%, #ba315d);
+.feature:not(.cover) h2:not(:has([data-text-gradient])) {
+  background-image: var(--brand-text-gradient);
   background-clip: text;
   color: transparent;
 }
 p {
-  margin: 1em auto 0;
+  margin: .5em auto 0;
   max-width: 36em;
-  font-size: clamp(16px, 3cqw, 24px);
+  font-size: clamp(19px, 2cqw, 28px);
   white-space: pre-line;
 }
 .cover {
-  min-height: clamp(320px, 65vw, 720px);
+  min-height: clamp(480px, 49cqw, 840px);
   background: #171719;
   color: white;
   overflow: hidden;
-  border-radius: 24px;
-  align-items: end;
+  align-items: start;
 }
 .cover img, .cover::before {
   position: absolute;
@@ -80,9 +95,16 @@ p {
 .cover::before {
   content: '';
   z-index: 1;
-  background: linear-gradient(transparent 15%, #000b);
+  background: linear-gradient(180deg, #0009, #0003 42%, transparent 70%);
 }
-.cover .copy { z-index: 2; }
+.cover .copy {
+  z-index: 2;
+  padding: clamp(42px, 5cqw, 84px) 7cqw 36px;
+  text-shadow: 0 2px 22px #0004;
+}
+.cover h2 { font-size: clamp(36px, 4.7cqw, 76px); }
+.cover p { font-weight: 500; }
+.metrics { padding: clamp(18px, 4cqw, 64px) 6%; }
 .metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));

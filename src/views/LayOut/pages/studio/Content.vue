@@ -4,7 +4,7 @@
       <h1>我的内容</h1>
       <el-button type="primary" @click="open()">写文章</el-button>
     </header>
-    <el-empty v-if="!rows.length" description="发布文章后，即可将它添加到个人页面。" />
+    <el-empty v-if="!rows.length && !busy" description="发布文章后，即可将它添加到个人页面。" />
     <section v-for="row in rows" :key="row._id">
       <div>
         <b>{{ row.title }}</b
@@ -17,6 +17,7 @@
     <el-pagination
       v-if="total > 10"
       layout="prev,pager,next"
+      :pager-count="5"
       :total="total"
       v-model:current-page="page"
       @current-change="load"
@@ -24,26 +25,21 @@
     <el-dialog
       v-model="visible"
       title="文章编辑"
-      width="min(94vw, 980px)"
+      destroy-on-close
+      fullscreen
+      class="article-dialog"
       :close-on-click-modal="false"
       :before-close="discard"
     >
-      <div class="panels" v-loading="busy">
-        <div>
-          <el-input v-model="form.title" maxlength="120" placeholder="文章标题" />
-          <el-input v-model="form.summary" maxlength="500" placeholder="摘要（可选）" />
-          <el-input
-            v-model="form.markdown"
-            type="textarea"
-            :rows="16"
-            placeholder="用 Markdown 写正文"
-            maxlength="80000"
-            show-word-limit
-          />
-        </div>
-        <div class="preview"><ArticleBody :article="form" /></div>
+      <div class="document" v-loading="busy">
+        <RichTextEditor v-show="!preview" v-model="form.html" @uploading="busy = $event">
+          <input class="title" v-model="form.title" maxlength="120" aria-label="文章标题" placeholder="文章标题" />
+          <input class="summary" v-model="form.summary" maxlength="500" aria-label="摘要" placeholder="摘要（可选）" />
+        </RichTextEditor>
+        <div v-if="preview" class="preview"><ArticleBody :article="form" /></div>
       </div>
       <template #footer>
+        <el-button :disabled="busy" @click="preview = !preview">{{ preview ? '继续编辑' : '预览' }}</el-button>
         <el-button :disabled="busy" @click="save(false)">保存草稿</el-button>
         <el-button type="primary" :loading="busy" @click="save(true)">保存并发布</el-button>
       </template>
@@ -51,8 +47,11 @@
   </main>
 </template>
 <script setup>
+import RichTextEditor from '@/components/RichTextEditor.vue'
+import { articleHtml } from '@/components/articleHtml'
 import ArticleBody from '@/components/ArticleBody.vue'
 import { content } from '@/api/studio'
+const preview = ref(false)
 const rows = ref([]),
   total = ref(0),
   page = ref(1),
@@ -82,20 +81,27 @@ const open = row =>
   run(async () => {
     form.value = row
       ? { id: row._id, ...(await content('detail', { id: row._id })).draft }
-      : { title: '', summary: '', markdown: '' }
+      : { title: '', summary: '', html: '' }
+    form.value.html = articleHtml(form.value)
+    delete form.value.markdown
     original.value = JSON.stringify(form.value)
+    preview.value = false
     visible.value = true
   })
 const dirty = computed(() => visible.value && JSON.stringify(form.value) !== original.value)
-const confirmLeave = () => !dirty.value || window.confirm('丢弃尚未保存的文章修改？')
-function discard(done) {
-  if (!busy.value && confirmLeave()) done()
+const confirmLeave = () => !dirty.value || ElMessageBox.confirm('未保存的文章修改将丢失。', '放弃修改？', {
+  confirmButtonText: '放弃修改', cancelButtonText: '继续编辑', confirmButtonClass: 'el-button--danger'
+}).then(() => true).catch(() => false)
+async function discard(done) {
+  if (!busy.value && await confirmLeave()) done()
 }
 onBeforeRouteLeave(confirmLeave)
 const save = publish =>
   run(async () => {
-    if (!form.value.title.trim() || !form.value.markdown.trim())
+    const body = new DOMParser().parseFromString(form.value.html, 'text/html').body
+    if (!form.value.title.trim() || (!body.textContent.trim() && !body.querySelector('img, video')))
       return ElMessage.warning('请填写标题和正文')
+    if (form.value.html.length > 80000) return ElMessage.warning("正文过长")
     const doc = await content(form.value.id ? 'update' : 'create', form.value)
     form.value.id = doc._id
     original.value = JSON.stringify(form.value)
@@ -106,12 +112,14 @@ const save = publish =>
     await refresh()
   })
 async function change(action, row) {
-  if (
-    !window.confirm(
-      action === 'delete' ? '确定删除这篇文章？' : '下线后，引用这篇文章的页面将隐藏该组件。继续？'
-    )
-  )
-    return
+  const deleting = action === 'delete'
+  const confirmed = await ElMessageBox.confirm(
+    deleting ? row.title : '下线后，引用这篇文章的页面将隐藏该组件。',
+    deleting ? '删除文章？' : '下线文章？',
+    { confirmButtonText: deleting ? '删除' : '下线', cancelButtonText: '取消',
+      confirmButtonClass: deleting ? 'el-button--danger' : '' }
+  ).then(() => true).catch(() => false)
+  if (!confirmed) return
   await run(async () => {
     await content(action, { id: row._id })
     if (action === 'delete' && rows.value.length === 1 && page.value > 1) page.value--
@@ -151,28 +159,58 @@ small {
   margin-top: 6px;
   color: #6e6e73;
 }
-.panels {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
+:global(.article-dialog.el-dialog) {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
 }
-.panels > div {
-  min-width: 0;
+:global(.article-dialog .el-dialog__header),
+:global(.article-dialog .el-dialog__footer) {
+  padding: 18px 24px;
 }
-.el-input {
-  margin-bottom: 12px;
+:global(.article-dialog .el-dialog__body) {
+  flex: 1;
+  min-height: 0;
 }
-.preview {
-  background: #f5f5f7;
-  max-height: 480px;
+.document, .preview {
+  height: 100%;
   overflow: auto;
 }
-@media (max-width: 700px) {
-  .panels {
-    grid-template-columns: 1fr;
-  }
-  main {
+.title, .summary {
+  display: block;
+  width: 100%;
+  border: none;
+  outline: none;
+  color: #202530;
+  font-size: 16px;
+  padding: 10px 0;
+}
+.title {
+  font-size: clamp(28px, 4vw, 42px);
+  font-weight: 600;
+}
+.summary {
+  border-bottom: 1px solid #e4e7ec;
+  margin-bottom: 22px;
+}
+.title:focus-visible, .summary:focus-visible {
+  box-shadow: 0 2px #0071e3;
+}
+@media (max-width: 560px) {
+  main { padding: 16px; }
+  section { padding: 16px 0; }
+  section div { flex-basis: 100%; }
+  section .el-button { margin: 0; }
+  :global(.article-dialog .el-dialog__footer) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
     padding: 12px;
+  }
+  :global(.article-dialog .el-dialog__footer .el-button) {
+    margin: 0;
+    padding-inline: 12px;
   }
 }
 </style>

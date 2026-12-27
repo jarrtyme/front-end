@@ -39,7 +39,7 @@ export function handleLinkClick(link, router) {
 
 /**
  * 处理 item 点击
- * 优先使用内部链接，否则使用外部链接
+ * 优先使用素材链接，留空时使用组件链接
  * @param {Object} item - 数据项对象
  * @param {string} link - 组件级别的链接（可选）
  * @param {Object} router - Vue Router 实例
@@ -51,23 +51,5 @@ export function handleItemClick(item, link, router) {
     item.link && typeof item.link === 'string' && item.link.trim() ? item.link.trim() : ''
   const componentLink = link && typeof link === 'string' && link.trim() ? link.trim() : ''
 
-  // 收集所有可用的链接
-  const links = []
-  if (itemLink) links.push({ link: itemLink, isExternal: isExternalLink(itemLink) })
-  if (componentLink) links.push({ link: componentLink, isExternal: isExternalLink(componentLink) })
-
-  if (links.length === 0) return
-
-  // 优先选择内部链接（非外部链接）
-  const internalLink = links.find(l => !l.isExternal)
-  if (internalLink) {
-    handleLinkClick(internalLink.link, router)
-    return
-  }
-
-  // 如果没有内部链接，使用外部链接
-  const externalLink = links.find(l => l.isExternal)
-  if (externalLink) {
-    handleLinkClick(externalLink.link, router)
-  }
+  handleLinkClick(itemLink || componentLink, router)
 }

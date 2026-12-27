@@ -16,17 +16,14 @@
           :filter-type="filterType"
           :description-search="descriptionSearch"
           @filter-change="handleFilterChange"
-          @search="handleDescriptionSearch"
-          @clear="handleDescriptionClear"
-          @input-change="handleDescriptionInputChange"
+          @search="reloadFromStart"
+          @input-change="descriptionSearch = $event"
         />
         <BatchActions
           :selected-files="selectedFiles"
           :batch-deleting="batchDeleting"
-          :batch-adding-to-library="batchAddingToLibrary"
-          :batch-adding-description="batchAddingDescription"
+          :batch-adding-description="batchDescriptionLoading"
           @batch-delete="handleBatchDelete"
-          @batch-add-to-library="handleBatchAddToLibrary"
           @open-batch-description-dialog="handleOpenBatchDescriptionDialog"
         >
           <FileUpload
@@ -45,7 +42,7 @@
       <!-- 文件列表 -->
       <el-divider>文件列表</el-divider>
       <FileListTable
-        :file-list="filteredFileList"
+        :file-list="fileList"
         :loading="loading"
         :pagination="pagination"
         @selection-change="handleSelectionChange"
@@ -53,7 +50,6 @@
         @size-change="handleSizeChange"
         @video-preview="handleVideoPreview"
         @download="handleDownload"
-        @add-to-media-library="handleAddToMediaLibrary"
         @delete="handleDelete"
         @open-description-dialog="handleOpenDescriptionDialog"
         @edit-markdown="handleEditMarkdown"
@@ -64,7 +60,7 @@
     <DescriptionDialog
       v-model="descriptionDialogVisible"
       title="管理描述"
-      :confirm-loading="descriptionLoading"
+      :loading="descriptionLoading"
       :descriptions="editingDescriptions"
       :is-batch="false"
       @confirm="confirmSaveDescriptions"
@@ -83,10 +79,10 @@
     <DescriptionDialog
       v-model="batchDescriptionDialogVisible"
       title="批量添加描述"
-      :confirm-loading="batchDescriptionLoading"
+      :loading="batchDescriptionLoading"
       :descriptions="batchDescriptions"
       :is-batch="true"
-      :file-count="selectedFilesInLibrary.length"
+      :file-count="selectedFiles.length"
       @confirm="confirmBatchAddDescription"
       @close="handleBatchDescriptionDialogClose"
     />
@@ -95,24 +91,30 @@
     <ModernDialog
       v-model="markdownEditorVisible"
       title="编辑 Markdown 文件"
-      width="90%"
+      width="min(1120px,94vw)"
+      hide-footer
+      :before-close="closeMarkdown"
+      :confirm-loading="markdownEditor?.saving"
       :close-on-click-modal="false"
       @close="handleMarkdownEditorClose"
     >
       <MarkdownEditor
+        ref="markdownEditor"
         v-if="markdownEditorVisible && currentMarkdownFile"
         :src="getMarkdownFileUrl(currentMarkdownFile)"
         :editable="true"
-        :height="'70vh'"
+        height="min(65dvh, 720px)"
         initial-view-mode="split"
         @save="handleMarkdownSave"
+        @cancel="handleMarkdownEditorClose"
       />
     </ModernDialog>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { useListLoader } from '@/composables/useListLoader'
+import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import { getFileList, deleteFile, deleteFiles } from '@/api/upload'
@@ -121,7 +123,6 @@ import {
   deleteMedia,
   deleteMedias,
   saveDescriptions,
-  batchAddDescription,
   batchCreateMedia
 } from '@/api/media'
 import FileUpload from '@/components/FileUpload.vue'
@@ -148,16 +149,10 @@ const fileList = ref([])
 const filterType = ref('')
 // 描述搜索关键字
 const descriptionSearch = ref('')
-// 描述搜索防抖标志
-const isSearching = ref(false)
 // 选中的文件
 const selectedFiles = ref([])
 // 批量删除中
 const batchDeleting = ref(false)
-// 批量添加到媒体库中
-const batchAddingToLibrary = ref(false)
-// 批量添加描述中
-const batchAddingDescription = ref(false)
 // 分页相关
 const pagination = ref({
   page: 1,
@@ -187,114 +182,37 @@ const markdownEditorVisible = ref(false)
 const currentMarkdownFile = ref(null)
 
 // 加载文件列表
-const loadFileList = async () => {
-  loading.value = true
-  try {
-    // 构建查询参数
-    const queryParams = {
-      page: pagination.value.page,
-      limit: pagination.value.limit
-    }
-    // 如果有筛选类型，添加到查询参数
-    if (filterType.value) {
-      queryParams.fileType = filterType.value
-    }
-    // 如果有描述搜索关键字，添加到查询参数
-    if (descriptionSearch.value && descriptionSearch.value.trim()) {
-      queryParams.description = descriptionSearch.value.trim()
-    }
-
-    // 只调用一个接口，后端会同时返回文件列表和媒体库信息
-    const fileResponse = await getFileList(queryParams)
-
-    // 处理文件列表
-    if (fileResponse.code === 200 && fileResponse.data) {
-      const files = fileResponse.data.list
-
-      // 后端已经在每个文件对象中包含了 isAddedToLibrary、mediaId、descriptions 等字段
-      // 直接使用即可，不需要再做路径匹配
-      fileList.value = files.map(file => ({
-        name: file.filename || file.originalName,
-        size: file.size || 0,
-        url: file.url || file.path,
-        path: file.path,
-        uploadTime: file.uploadTime || file.createdAt || file.lastModified,
-        fileType: file.fileType || getFileTypeFromName(file.filename || file.originalName),
-        mimetype: file.mimetype,
-        mediaId: file.mediaId || null,
-        isAddedToLibrary: file.isAddedToLibrary !== undefined ? file.isAddedToLibrary : false,
-        descriptions: file.descriptions || []
-      }))
-
-      // 更新分页信息
-      if (fileResponse.data.total !== undefined) {
-        pagination.value.total = fileResponse.data.total
-        pagination.value.pages =
-          fileResponse.data.pages || Math.ceil(fileResponse.data.total / pagination.value.limit)
-      }
-    }
-  } catch (error) {
-    logger.error('加载文件列表失败:', error)
-    ElMessage.error(error.message || '获取文件列表失败')
-  } finally {
-    loading.value = false
-  }
-}
-
-// 筛选后的文件列表（现在由后端筛选，这里直接返回）
-const filteredFileList = computed(() => {
-  return fileList.value
+const loadFileList = useListLoader(loading, () => getFileList({
+  page: pagination.value.page,
+  limit: pagination.value.limit,
+  fileType: filterType.value || undefined,
+  description: descriptionSearch.value.trim() || undefined
+}), data => {
+  fileList.value = data.list.map(file => ({
+    name: file.filename || file.originalName,
+    size: file.size || 0,
+    url: file.url || file.path,
+    path: file.path,
+    uploadTime: file.uploadTime || file.createdAt || file.lastModified,
+    fileType: file.fileType || getFileTypeFromName(file.filename || file.originalName),
+    mimetype: file.mimetype,
+    mediaId: file.mediaId || null,
+    isAddedToLibrary: file.isAddedToLibrary !== undefined ? file.isAddedToLibrary : false,
+    descriptions: file.descriptions || []
+  }))
+  pagination.value.total = data.total
+  pagination.value.pages = data.pages
 })
 
-// 筛选变化处理
-const handleFilterChange = value => {
-  // 更新筛选类型
+function reloadFromStart() {
+  pagination.value.page = 1
+  selectedFiles.value = []
+  return loadFileList()
+}
+
+function handleFilterChange(value) {
   filterType.value = value
-  // 筛选类型变化时，重置到第一页并重新加载
-  pagination.value.page = 1
-  selectedFiles.value = []
-  loadFileList()
-}
-
-// 描述搜索输入变化处理
-const handleDescriptionInputChange = value => {
-  descriptionSearch.value = value
-}
-
-// 描述搜索处理
-const handleDescriptionSearch = event => {
-  // 如果正在搜索，直接返回，防止重复调用
-  if (isSearching.value) {
-    return
-  }
-
-  // 阻止默认行为和事件冒泡
-  if (event) {
-    event.preventDefault()
-    event.stopPropagation()
-  }
-
-  // 设置搜索标志
-  isSearching.value = true
-
-  // 描述搜索时，重置到第一页并重新加载
-  pagination.value.page = 1
-  selectedFiles.value = []
-
-  // 异步加载文件列表
-  loadFileList().finally(() => {
-    // 搜索完成后重置标志
-    isSearching.value = false
-  })
-}
-
-// 描述清除处理
-const handleDescriptionClear = () => {
-  // 清除时，重置到第一页并重新加载
-  pagination.value.page = 1
-  selectedFiles.value = []
-  descriptionSearch.value = ''
-  loadFileList()
+  reloadFromStart()
 }
 
 // 分页变化处理
@@ -307,25 +225,13 @@ const handlePageChange = page => {
 // 每页数量变化处理
 const handleSizeChange = size => {
   pagination.value.limit = size
-  pagination.value.page = 1
-  selectedFiles.value = []
-  loadFileList()
+  reloadFromStart()
 }
 
 // 选择变化处理
 const handleSelectionChange = selection => {
   selectedFiles.value = selection
 }
-
-// 计算选中的未添加到媒体库的文件（所有文件类型）
-const selectedFilesNotInLibrary = computed(() => {
-  return selectedFiles.value.filter(file => !file.isAddedToLibrary)
-})
-
-// 计算选中的已添加到媒体库的文件（所有文件类型）
-const selectedFilesInLibrary = computed(() => {
-  return selectedFiles.value.filter(file => file.isAddedToLibrary && file.mediaId)
-})
 
 // 初始化加载
 onMounted(() => {
@@ -378,53 +284,14 @@ const getMediaDescriptions = row => {
   return row.descriptions || []
 }
 
-// 添加到媒体库
-const handleAddToMediaLibrary = async row => {
-  try {
-    loading.value = true
-    // 支持所有文件类型，使用文件的实际类型
-    const fileType = row.fileType || FILE_TYPES.OTHER
-    // 优先使用 path（相对路径），确保与文件系统中的路径格式一致
-    // path 格式如：/uploads/images/xxx.jpg，与后端存储格式一致
-    const fileUrl = row.path || row.url
-    logger.debug(
-      '[前端] 添加到媒体库 - 文件路径:',
-      fileUrl,
-      '原始 url:',
-      row.url,
-      '原始 path:',
-      row.path
-    )
-    const response = await createMedia({
-      type: fileType,
-      url: fileUrl,
-      filename: row.name,
-      size: row.size,
-      mimetype: row.mimetype,
-      descriptions: []
-    })
-    if (response.code === 200) {
-      // 检查返回的消息，判断是新建还是已存在
-      if (response.message && response.message.includes('already exists')) {
-        ElMessage.info('该文件已在媒体库中')
-      } else {
-        ElMessage.success('已添加到媒体库!')
-      }
-      await loadFileList()
-    } else {
-      ElMessage.error(response.message || '添加到媒体库失败')
-    }
-  } catch (error) {
-    logger.error('添加到媒体库失败:', error)
-    // 如果是409冲突错误，说明已存在
-    if (error.message && error.message.includes('already exists')) {
-      ElMessage.info('该文件已在媒体库中')
-      await loadFileList()
-    } else {
-      ElMessage.error(error.message || '添加到媒体库失败')
-    }
-  } finally {
-    loading.value = false
+function mediaData(file, descriptions) {
+  return {
+    type: file.fileType || FILE_TYPES.OTHER,
+    url: file.path || file.url,
+    filename: file.name,
+    size: file.size || 0,
+    mimetype: file.mimetype || '',
+    descriptions
   }
 }
 
@@ -433,10 +300,6 @@ const handleOpenDescriptionDialog = row => {
   // 添加空值检查
   if (!row) {
     ElMessage.warning('文件信息不存在')
-    return
-  }
-  if (!row.isAddedToLibrary || !row.mediaId) {
-    ElMessage.warning('请先将文件添加到媒体库')
     return
   }
   currentFile.value = row
@@ -460,7 +323,7 @@ const handleDescriptionDialogClose = () => {
 // 确认保存描述
 const confirmSaveDescriptions = async descriptions => {
   // 添加空值检查
-  if (!currentFile.value || !currentFile.value.mediaId) {
+  if (!currentFile.value) {
     ElMessage.error('文件信息不存在，无法保存描述')
     return
   }
@@ -507,7 +370,10 @@ const confirmSaveDescriptions = async descriptions => {
     }
 
     // 使用统一的保存接口，一次性处理所有变更
-    const response = await saveDescriptions(currentFile.value.mediaId, validDescriptions)
+    const file = currentFile.value
+    const response = file.mediaId
+      ? await saveDescriptions(file.mediaId, validDescriptions)
+      : await createMedia(mediaData(file, validDescriptions.map(desc => desc.text)))
 
     if (response.code === 200) {
       ElMessage.success('描述保存成功!')
@@ -539,7 +405,8 @@ const handleBatchDelete = async () => {
         : `确定要删除选中的 ${selectedFiles.value.length} 个文件吗？此操作不可恢复！`
 
     await ElMessageBox.confirm(message, '批量删除确认', {
-      confirmButtonText: '确定删除',
+      confirmButtonText: '删除',
+      confirmButtonClass: 'el-button--danger',
       cancelButtonText: '取消',
       type: 'warning'
     })
@@ -638,7 +505,7 @@ const handleBatchDelete = async () => {
       await loadFileList()
     }
   } catch (error) {
-    if (error !== 'cancel') {
+    if (error !== 'cancel' && error !== 'close') {
       logger.error('批量删除失败:', error)
       ElMessage.error('批量删除失败')
       // 出错时也刷新列表
@@ -657,7 +524,8 @@ const handleDelete = async row => {
       : `确定要删除文件 "${row.name}" 吗？`
 
     await ElMessageBox.confirm(message, '删除确认', {
-      confirmButtonText: '确定删除',
+      confirmButtonText: '删除',
+      confirmButtonClass: 'el-button--danger',
       cancelButtonText: '取消',
       type: 'warning'
     })
@@ -701,7 +569,7 @@ const handleDelete = async row => {
       ElMessage.error(response.message || '删除失败')
     }
   } catch (error) {
-    if (error !== 'cancel') {
+    if (error !== 'cancel' && error !== 'close') {
       logger.error('删除文件失败:', error)
       ElMessage.error(error.message || '删除失败')
     }
@@ -757,63 +625,11 @@ const handleVideoPreviewClose = () => {
   videoPreviewVisible.value = false
 }
 
-// 批量添加到媒体库
-const handleBatchAddToLibrary = async () => {
-  const filesToAdd = selectedFilesNotInLibrary.value
-  if (filesToAdd.length === 0) {
-    ElMessage.warning('请选择要添加到媒体库的文件')
-    return
-  }
-
-  try {
-    batchAddingToLibrary.value = true
-
-    // 构建批量创建的数据（支持所有文件类型）
-    const items = filesToAdd.map(file => {
-      const fileType = file.fileType || FILE_TYPES.OTHER
-      const fileUrl = file.path || file.url
-      return {
-        type: fileType,
-        url: fileUrl,
-        filename: file.name,
-        size: file.size || 0,
-        mimetype: file.mimetype || '',
-        descriptions: []
-      }
-    })
-
-    const response = await batchCreateMedia(items)
-
-    if (response.code === 200 || response.code === 207) {
-      const data = response.data
-      const successCount = data.successCount || 0
-      const failCount = data.failCount || 0
-
-      if (successCount > 0) {
-        ElMessage.success(
-          `成功添加 ${successCount} 个文件到媒体库${failCount > 0 ? `，${failCount} 个失败` : ''}`
-        )
-        selectedFiles.value = []
-        await loadFileList()
-      } else {
-        ElMessage.error('批量添加到媒体库失败')
-      }
-    } else {
-      ElMessage.error(response.message || '批量添加到媒体库失败')
-    }
-  } catch (error) {
-    logger.error('批量添加到媒体库失败:', error)
-    ElMessage.error(error.message || '批量添加到媒体库失败')
-  } finally {
-    batchAddingToLibrary.value = false
-  }
-}
-
 // 打开批量添加描述对话框
 const handleOpenBatchDescriptionDialog = () => {
-  const filesToAddDesc = selectedFilesInLibrary.value
+  const filesToAddDesc = selectedFiles.value
   if (filesToAddDesc.length === 0) {
-    ElMessage.warning('请选择已添加到媒体库的文件')
+    ElMessage.warning('请选择文件')
     return
   }
 
@@ -840,65 +656,22 @@ const confirmBatchAddDescription = async descriptions => {
     return
   }
 
-  const filesToAddDesc = selectedFilesInLibrary.value
+  const filesToAddDesc = selectedFiles.value
   if (filesToAddDesc.length === 0) {
-    ElMessage.warning('请选择已添加到媒体库的文件')
+    ElMessage.warning('请选择文件')
     return
   }
 
   batchDescriptionLoading.value = true
   try {
-    // 构建批量添加描述的数据
-    const items = filesToAddDesc.map(file => ({
-      id: file.mediaId,
-      texts: validDescriptions
-    }))
-
-    const response = await batchAddDescription(items)
-
-    if (response.code === 200 || response.code === 207) {
-      const data = response.data
-      const successCount = data.successCount || 0
-      const failCount = data.failCount || 0
-      const errors = data.errors || []
-
-      if (successCount > 0) {
-        if (failCount > 0) {
-          // 部分成功，显示警告并记录详细错误
-          ElMessage.warning(`成功为 ${successCount} 个文件添加描述，${failCount} 个失败`)
-          if (errors.length > 0) {
-            logger.error('批量添加描述部分失败:', errors)
-            // 显示前3个错误信息
-            const errorPreview = errors
-              .slice(0, 3)
-              .map(e => e.error || '未知错误')
-              .join('; ')
-            if (errors.length > 3) {
-              ElMessage.info(`部分错误: ${errorPreview}... (共 ${errors.length} 个错误)`)
-            } else {
-              ElMessage.info(`错误详情: ${errorPreview}`)
-            }
-          }
-        } else {
-          ElMessage.success(`成功为 ${successCount} 个文件添加描述`)
-        }
-        handleBatchDescriptionDialogClose()
-        selectedFiles.value = []
-        await loadFileList()
-      } else {
-        // 全部失败
-        const errorMessage =
-          errors.length > 0 ? errors[0].error || '批量添加描述失败' : '批量添加描述失败'
-        ElMessage.error(errorMessage)
-        if (errors.length > 1) {
-          logger.error('批量添加描述失败:', errors)
-        }
-      }
-    } else {
-      ElMessage.error(response.message || '批量添加描述失败')
-    }
+    const response = await batchCreateMedia(filesToAddDesc.map(file => mediaData(file, validDescriptions)))
+    if (![200, 207].includes(response.code)) throw new Error(response.message || '批量添加描述失败')
+    const { successCount, failCount } = response.data
+    if (failCount) ElMessage.warning('成功 ' + successCount + ' 个，失败 ' + failCount + ' 个')
+    else ElMessage.success('已为 ' + successCount + ' 个文件添加描述')
+    handleBatchDescriptionDialogClose()
+    await loadFileList()
   } catch (error) {
-    logger.error('批量添加描述失败:', error)
     ElMessage.error(error.message || '批量添加描述失败')
   } finally {
     batchDescriptionLoading.value = false
@@ -912,6 +685,11 @@ const handleEditMarkdown = row => {
 }
 
 // 关闭 Markdown 编辑器
+const markdownEditor = ref()
+function closeMarkdown(done) {
+  if (!markdownEditor.value?.hasChanges) return done()
+  markdownEditor.value.cancel()
+}
 const handleMarkdownEditorClose = () => {
   markdownEditorVisible.value = false
   currentMarkdownFile.value = null

@@ -27,12 +27,12 @@ export const DISPLAY_TYPE_CONFIG = {
   [DISPLAY_TYPES.GRID]: {
     label: '网格',
     tagType: 'success',
-    component: 'Desccard'
+    component: 'MediaCollection'
   },
   [DISPLAY_TYPES.LIST]: {
     label: '列表',
     tagType: 'info',
-    component: 'Bigner'
+    component: 'MediaCollection'
   },
   [DISPLAY_TYPES.SCROLL_SNAP]: {
     label: '滚动快照',

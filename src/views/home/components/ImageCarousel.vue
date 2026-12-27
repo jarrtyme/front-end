@@ -26,9 +26,9 @@
           v-else-if="item.url || typeof item === 'string'"
           class="carousel-item-content"
           :class="{ clickable: isClickable(item) }"
-          @click="handleItemClick(item)"
+          v-bind="linkAttributes(item)"
         >
-          <img v-if="isImage(item)" :src="item.url || item" class="carousel-image" />
+          <img v-if="isImage(item)" :src="item.url || item" class="carousel-image" :alt="item.originalName || item.name || ''" />
           <VideoPlayer
             v-else-if="isVideo(item)"
             :src="item.url || item"
@@ -43,7 +43,7 @@
           v-else
           class="carousel-item-inner"
           :class="{ clickable: isClickable(item) }"
-          @click="handleItemClick(item)"
+          v-bind="linkAttributes(item)"
         >
           <slot name="item" :item="item" />
         </div>
@@ -51,32 +51,22 @@
     </el-carousel>
 
     <!-- 自定义导航箭头 -->
-    <div class="carousel-arrows">
-      <el-icon
-        class="arrow left-arrow"
-        :class="{ disabled: currentIndex === 0 }"
-        @click="scrollToPrev"
-      >
-        <ArrowLeft />
-      </el-icon>
-      <el-icon
-        class="arrow right-arrow"
-        :class="{ disabled: currentIndex === items.length - 1 }"
-        @click="scrollToNext"
-      >
-        <ArrowRight />
-      </el-icon>
-    </div>
+    <CarouselArrows
+      v-if="items.length > 1"
+      :at-start="currentIndex === 0"
+      :at-end="currentIndex === items.length - 1"
+      @prev="scrollToPrev"
+      @next="scrollToNext"
+    />
   </div>
 </template>
 
 <script setup>
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
+import CarouselArrows from './CarouselArrows.vue'
 import VideoPlayer from '@/components/VideoPlayer.vue'
 import { isImage, isVideo } from '@/composables/useMediaType'
-import { handleItemClick as handleItemClickUtil } from '@/utils/linkHandler'
+import { useMediaLink } from '@/composables/useMediaLink'
 
 const props = defineProps({
   autoplay: { type: Boolean, default: true },
@@ -94,17 +84,7 @@ const props = defineProps({
   }
 })
 
-const router = useRouter()
-
-// 判断是否可点击
-const isClickable = item => {
-  return !!(item?.link || props.link)
-}
-
-// 处理点击事件
-const handleItemClick = item => {
-  handleItemClickUtil(item, props.link, router)
-}
+const { isClickable, linkAttributes } = useMediaLink(props)
 
 const carouselRef = ref(null)
 const currentIndex = ref(0)
@@ -326,58 +306,8 @@ const handleMouseUp = e => {
   height: 100%;
 }
 
-/* 保持和原有样式一致的背景色 */
-:deep(.el-carousel__item:nth-child(2n)) {
-  background-color: #99a9bf;
+:deep(.el-carousel__item) {
+  background-color: #f5f5f7;
 }
 
-:deep(.el-carousel__item:nth-child(2n + 1)) {
-  background-color: #d3dce6;
-}
-
-/* 自定义导航箭头样式 */
-.carousel-arrows {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  pointer-events: none;
-  padding: 0 16px;
-  z-index: 10;
-}
-
-.arrow {
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: rgba(255, 255, 255, 0.9);
-  border-radius: 50%;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  font-size: 20px;
-  color: #475669;
-  pointer-events: all;
-  position: relative;
-}
-
-.arrow:hover {
-  background-color: rgba(255, 255, 255, 1);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-  transform: scale(1.1);
-}
-
-.arrow:active {
-  transform: scale(0.95);
-}
-
-.arrow.disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-  pointer-events: none;
-}
 </style>

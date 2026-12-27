@@ -15,22 +15,12 @@
 
       <!-- 搜索栏 -->
       <div class="search-bar">
-        <el-input
-          v-model="searchKeyword"
-          placeholder="搜索组件名称"
-          style="width: 300px"
-          clearable
-          @input="handleSearch"
-        >
-          <template #prefix>
-            <el-icon><Search /></el-icon>
-          </template>
-        </el-input>
+        <AdminSearch v-model="searchKeyword" placeholder="搜索组件名称" @search="handleSearch" />
         <el-select
           v-model="filterDisplayType"
           placeholder="展示类型"
           clearable
-          style="width: 150px; margin-left: 10px"
+          style="width: min(100%, 150px)"
           @change="handleFilterChange"
         >
           <el-option
@@ -53,7 +43,7 @@
       </div>
 
       <!-- 组件表格 -->
-      <el-table
+      <AdminTable
         v-loading="loading"
         :data="componentList"
         stripe
@@ -100,16 +90,14 @@
             <el-button type="danger" link size="small" @click="handleDelete(row)"> 删除 </el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </AdminTable>
 
       <!-- 分页 -->
-      <div class="pagination" v-if="componentList.length > 0">
-        <el-pagination
+      <div class="pagination" v-if="total > 0">
+        <AdminPagination
           v-model:current-page="currentPage"
           v-model:page-size="pageSize"
-          :page-sizes="getPageSizeOptions('standard')"
           :total="total"
-          layout="total, sizes, prev, pager, next, jumper"
           @size-change="handleSizeChange"
           @current-change="handlePageChange"
         />
@@ -119,6 +107,7 @@
     <!-- 创建/编辑组件对话框 -->
     <ModernDialog
       v-model="editDialogVisible"
+      width="min(800px,94vw)"
       :title="isEdit ? '编辑组件' : '新增组件'"
       :close-on-click-modal="false"
       confirm-text="确定"
@@ -283,7 +272,8 @@
                   </div>
                   <el-button
                     type="primary"
-                    size="small"
+                    plain
+                    round
                     :icon="Plus"
                     @click="addDescription(itemIndex)"
                   >
@@ -302,7 +292,8 @@
               type="primary"
               :icon="Plus"
               @click="addItem"
-              style="width: 100%; margin-top: 10px"
+              style="margin-top: 10px"
+              round
             >
               添加组件项
             </el-button>
@@ -314,6 +305,7 @@
     <!-- 媒体选择对话框 -->
     <ModernDialog
       v-model="mediaSelectorVisible"
+      width="min(900px,94vw)"
       title="选择媒体"
       :close-on-click-modal="false"
       :confirm-loading="mediaLoading"
@@ -322,23 +314,13 @@
     >
       <div class="media-selector">
         <div class="media-filter">
-          <el-input
-            v-model="mediaSearchKeyword"
-            placeholder="搜索媒体"
-            style="width: 300px"
-            clearable
-            @input="handleMediaSearch"
-          >
-            <template #prefix>
-              <el-icon><Search /></el-icon>
-            </template>
-          </el-input>
+          <AdminSearch v-model="mediaSearchKeyword" placeholder="搜索媒体" @search="handleMediaSearch" />
           <el-select
             v-model="mediaFilterType"
             placeholder="媒体类型"
             clearable
-            style="width: 150px; margin-left: 10px"
-            @change="loadMediaList"
+            style="width: min(100%, 150px)"
+            @change="handleMediaSearch"
           >
             <el-option
               v-for="(label, type) in FILE_TYPE_LABELS"
@@ -412,12 +394,11 @@
           </div>
         </div>
         <div class="media-pagination" v-if="mediaTotal > 0">
-          <el-pagination
+          <AdminPagination
             v-model:current-page="mediaCurrentPage"
             v-model:page-size="mediaPageSize"
-            :page-sizes="getPageSizeOptions('media')"
+            variant="media"
             :total="mediaTotal"
-            layout="total, sizes, prev, pager, next"
             @size-change="handleMediaSizeChange"
             @current-change="handleMediaPageChange"
           />
@@ -439,12 +420,14 @@
 </template>
 
 <script setup>
+import { useListLoader } from '@/composables/useListLoader'
+import AdminPagination from '@/components/AdminPagination.vue'
+import AdminTable from '@/components/AdminTable.vue'
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Plus,
   Delete,
-  Search,
   Refresh,
   Picture,
   Document,
@@ -467,9 +450,9 @@ import {
   DEFAULT_DISPLAY_TYPE,
   DISPLAY_TYPES
 } from '@/config/displayType'
-import { DEFAULT_PAGE, getDefaultPageSize, getPageSizeOptions } from '@/config/pagination'
+import { DEFAULT_PAGE, getDefaultPageSize } from '@/config/pagination'
 import { FILE_TYPES, FILE_TYPE_LABELS, FILE_TYPE_TAG_TYPES } from '@/config/fileType'
-import { debounce } from 'lodash-es'
+import AdminSearch from '@/components/AdminSearch.vue'
 
 defineOptions({
   name: 'PageComponentManagement'
@@ -523,49 +506,27 @@ const displayTypeOptions = getDisplayTypeOptions()
 const MEDIA_OPTIONAL_TYPES = [DISPLAY_TYPES.HEADER, DISPLAY_TYPES.FOOTER]
 
 // 加载组件列表
-const loadComponentList = async () => {
-  loading.value = true
-  try {
-    const params = {
-      page: currentPage.value,
-      limit: pageSize.value
-    }
-
-    if (searchKeyword.value) {
-      params.name = searchKeyword.value
-    }
-    if (filterDisplayType.value) {
-      params.displayType = filterDisplayType.value
-    }
-    if (filterIsActive.value !== null) {
-      params.isActive = filterIsActive.value
-    }
-
-    const response = await getPageComponentList(params)
-    if (response.code === 200 && response.data) {
-      componentList.value = response.data.list || []
-      total.value = response.data.total || 0
-    } else {
-      ElMessage.error(response.message || '获取组件列表失败')
-    }
-  } catch (error) {
-    console.error('加载组件列表失败:', error)
-    ElMessage.error(error.message || '获取组件列表失败')
-  } finally {
-    loading.value = false
-  }
-}
+const loadComponentList = useListLoader(loading, () => getPageComponentList({
+  page: currentPage.value,
+  limit: pageSize.value,
+  name: searchKeyword.value.trim() || undefined,
+  displayType: filterDisplayType.value || undefined,
+  isActive: filterIsActive.value ?? undefined
+}), data => {
+  componentList.value = data.list
+  total.value = data.total
+})
 
 // 初始化加载
 onMounted(() => {
   loadComponentList()
 })
 
-// 搜索处理（防抖）
-const handleSearch = debounce(() => {
+// 搜索处理
+const handleSearch = () => {
   currentPage.value = DEFAULT_PAGE
   loadComponentList()
-}, 500)
+}
 
 // 筛选处理
 const handleFilterChange = () => {
@@ -638,7 +599,8 @@ const handleDelete = async row => {
       `确定要删除组件 "${row.name}" 吗？如果该组件正在被页面使用，将无法删除。`,
       '提示',
       {
-        confirmButtonText: '确定',
+        confirmButtonText: '删除',
+        confirmButtonClass: 'el-button--danger',
         cancelButtonText: '取消',
         type: 'warning'
       }
@@ -648,12 +610,12 @@ const handleDelete = async row => {
     const response = await deletePageComponent(row._id || row.id)
     if (response.code === 200) {
       ElMessage.success('删除成功')
-      loadComponentList()
+      await loadComponentList()
     } else {
       ElMessage.error(response.message || '删除失败')
     }
   } catch (error) {
-    if (error !== 'cancel') {
+    if (error !== 'cancel' && error !== 'close') {
       console.error('删除组件失败:', error)
       ElMessage.error(error.message || '删除失败')
     }
@@ -827,46 +789,19 @@ const openMediaSelector = itemIndex => {
 }
 
 // 加载媒体列表
-const loadMediaList = async () => {
-  mediaLoading.value = true
-  try {
-    const params = {
-      page: mediaCurrentPage.value,
-      limit: mediaPageSize.value
-    }
+const loadMediaList = useListLoader(mediaLoading, () => getMediaList({
+  page: mediaCurrentPage.value,
+  limit: mediaPageSize.value,
+  type: mediaFilterType.value || undefined,
+  description: mediaSearchKeyword.value.trim() || undefined
+}), data => {
+  mediaList.value = data.list
+  mediaTotal.value = data.total
+})
 
-    if (mediaFilterType.value) {
-      params.type = mediaFilterType.value
-    }
-    if (mediaSearchKeyword.value) {
-      params.description = mediaSearchKeyword.value
-    }
-
-    const response = await getMediaList(params)
-    if (response.code === 200 && response.data) {
-      mediaList.value = response.data.list || []
-      mediaTotal.value = response.data.total || 0
-    } else {
-      ElMessage.error(response.message || '获取媒体列表失败')
-    }
-  } catch (error) {
-    console.error('加载媒体列表失败:', error)
-    ElMessage.error(error.message || '获取媒体列表失败')
-  } finally {
-    mediaLoading.value = false
-  }
-}
-
-// 媒体搜索处理
-let mediaSearchTimer = null
-const handleMediaSearch = () => {
-  if (mediaSearchTimer) {
-    clearTimeout(mediaSearchTimer)
-  }
-  mediaSearchTimer = setTimeout(() => {
-    mediaCurrentPage.value = DEFAULT_PAGE
-    loadMediaList()
-  }, 500)
+function handleMediaSearch() {
+  mediaCurrentPage.value = DEFAULT_PAGE
+  loadMediaList()
 }
 
 // 选择媒体
@@ -1052,6 +987,8 @@ const handlePageChange = val => {
 
   .media-selector {
     .media-filter {
+      flex-wrap: wrap;
+      gap: 12px;
       margin-bottom: 20px;
       display: flex;
       align-items: center;
@@ -1059,7 +996,7 @@ const handlePageChange = val => {
 
     .media-list {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
       gap: 15px;
       min-height: 200px;
       max-height: 500px;
@@ -1068,8 +1005,8 @@ const handlePageChange = val => {
     }
 
     .media-item {
-      border: 2px solid #e4e7ed;
-      border-radius: 4px;
+      border: 2px solid transparent;
+      border-radius: 16px;
       overflow: hidden;
       cursor: pointer;
       transition: all 0.3s;

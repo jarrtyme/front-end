@@ -9,7 +9,7 @@
         v-if="hasMedia(item)"
         class="media-wrapper"
         :class="{ clickable: isClickable(item) }"
-        @click="handleItemClick(item)"
+        v-bind="linkAttributes(item)"
       >
         <MediaItem
           :item="formatMediaItem(item)"
@@ -21,6 +21,8 @@
         />
       </div>
       <div class="detail-content">
+        <div v-if="richHtml && index === 0" v-html="richHtml"></div>
+        <template v-else>
         <slot name="header" :item="item" :index="index">
           <h3 v-if="getPrimaryText(item)" class="primary-text">
             {{ getPrimaryText(item) }}
@@ -37,6 +39,7 @@
             </p>
           </template>
         </slot>
+        </template>
         <el-button
           v-if="isClickable(item)"
           type="primary"
@@ -53,11 +56,11 @@
 
 <script setup>
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
 import MediaItem from '@/components/MediaItem.vue'
-import { handleItemClick as handleItemClickUtil } from '@/utils/linkHandler'
+import { useMediaLink } from '@/composables/useMediaLink'
 
 const props = defineProps({
+  richHtml: String,
   items: {
     type: Array,
     default: () => []
@@ -72,17 +75,7 @@ const props = defineProps({
   }
 })
 
-const router = useRouter()
-
-// 判断是否可点击
-const isClickable = item => {
-  return !!(item?.link || props.link)
-}
-
-// 处理点击事件
-const handleItemClick = item => {
-  handleItemClickUtil(item, props.link, router)
-}
+const { isClickable, handleItemClick, linkAttributes } = useMediaLink(props)
 
 const hasMedia = item => {
   return Boolean(item?.media?.url || item?.url)

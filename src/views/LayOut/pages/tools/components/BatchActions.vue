@@ -1,22 +1,13 @@
 <template>
   <div class="action-buttons">
     <el-button
-      v-if="selectedFiles.length > 0 && canBatchAddToLibrary"
-      type="success"
-      :icon="Plus"
-      @click="handleBatchAddToLibrary"
-      :loading="batchAddingToLibrary"
-    >
-      批量添加到媒体库 ({{ selectedFilesNotInLibrary.length }})
-    </el-button>
-    <el-button
-      v-if="selectedFiles.length > 0 && canBatchAddDescription"
+      v-if="selectedFiles.length > 0"
       type="primary"
       :icon="Plus"
       @click="handleOpenBatchDescriptionDialog"
       :loading="batchAddingDescription"
     >
-      批量添加描述 ({{ selectedFilesInLibrary.length }})
+      批量添加描述 ({{ selectedFiles.length }})
     </el-button>
     <el-button
       v-if="selectedFiles.length > 0"
@@ -32,19 +23,14 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
 import { Plus, Delete } from '@element-plus/icons-vue'
 
-const props = defineProps({
+defineProps({
   selectedFiles: {
     type: Array,
     default: () => []
   },
   batchDeleting: {
-    type: Boolean,
-    default: false
-  },
-  batchAddingToLibrary: {
     type: Boolean,
     default: false
   },
@@ -54,34 +40,10 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['batch-delete', 'batch-add-to-library', 'open-batch-description-dialog'])
-
-// 计算选中的未添加到媒体库的文件（所有文件类型）
-const selectedFilesNotInLibrary = computed(() => {
-  return props.selectedFiles.filter(file => !file.isAddedToLibrary)
-})
-
-// 计算选中的已添加到媒体库的文件（所有文件类型）
-const selectedFilesInLibrary = computed(() => {
-  return props.selectedFiles.filter(file => file.isAddedToLibrary && file.mediaId)
-})
-
-// 是否可以批量添加到媒体库
-const canBatchAddToLibrary = computed(() => {
-  return selectedFilesNotInLibrary.value.length > 0
-})
-
-// 是否可以批量添加描述
-const canBatchAddDescription = computed(() => {
-  return selectedFilesInLibrary.value.length > 0
-})
+const emit = defineEmits(['batch-delete', 'open-batch-description-dialog'])
 
 const handleBatchDelete = () => {
   emit('batch-delete')
-}
-
-const handleBatchAddToLibrary = () => {
-  emit('batch-add-to-library')
 }
 
 const handleOpenBatchDescriptionDialog = () => {

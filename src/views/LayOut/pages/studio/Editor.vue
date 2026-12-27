@@ -1,5 +1,5 @@
 <template>
-  <main v-loading="busy" class="studio">
+  <main v-loading="busy && panel !== 'edit'" class="studio">
     <header>
       <div class="top">
         <router-link to="/admin/pages" aria-label="返回我的页面"
@@ -11,17 +11,22 @@
             dirty ? '未保存' : hasDraft ? '草稿已保存' : page.isPublished ? '已发布' : '未发布'
           }}</small>
         </div>
-        <button v-if="ready" @click="commit('preview')">预览</button>
+        <button v-if="ready" @click="openSettings">页面设置</button>
+        <button v-if="ready" @click="previewItems = blocks.filter(visible).map(render); preview = true">预览</button>
         <button v-if="ready" class="publish" @click="commit('publish')">发布</button>
       </div>
     </header>
     <el-result v-if="!ready && !busy" title="无法打开页面"
       ><template #extra><el-button @click="load">重试</el-button></template></el-result
     >
-    <div v-if="ready" class="editor" :inert="busy">
-      <div v-if="panel && !moving && !mouseDrag" class="veil" @click="panel = ''"></div>
+    <div v-if="ready" class="editor" :inert="busy && panel !== 'edit'">
+      <div v-if="panel === 'add' && !moving && !mouseDrag" class="veil" @click="panel = ''"></div>
       <aside
         v-if="panel === 'add'"
+        class="picker"
+        role="dialog"
+        aria-modal="true"
+        aria-label="添加组件"
         :class="{ moving: moving || mouseDrag }"
         @keydown.esc="panel = ''"
       >
@@ -32,40 +37,33 @@
           </button>
         </div>
         <template v-if="schema.inlineTypes">
-          <p>轻点添加，或按住拖到页面中。</p>
-          <div class="palette">
-            <button
-              v-for="item in available"
-              :key="item.kind"
-              class="tool"
-              :data-kind="item.kind"
-              draggable="true"
-              @pointerdown="beginTouch($event, { kind: item.kind })"
-              @dragstart="start($event, { kind: item.kind })"
-              @dragend="endDrag"
-              @click="tap(() => addInline(item.kind))"
-            >
-              <el-icon><component :is="icons[item.icon]" /></el-icon>{{ item.label }}
+          <div class="picker-tools">
+            <input v-model.trim="query" type="search" placeholder="搜索组件" aria-label="搜索组件" />
+            <button v-if="schema.inlineTypes.includes('jump')" class="collection" @click="addCollection">
+              插入产品展示页布局
             </button>
           </div>
+          <nav class="categories" aria-label="组件分类">
+            <button v-for="name in [...Object.keys(groups), '全部']" :key="name"
+              :aria-pressed="!query && category === name" @click="category = name; query = ''">{{ name }}</button>
+          </nav>
+          <p v-if="!available.length">没有匹配的组件</p>
+          <div class="palette">
+            <article v-for="item in available" :key="item.kind" class="preview-card"
+              draggable="true" @dragstart="start($event, { kind: item.kind })" @dragend="endDrag">
+              <div class="show-example">
+                <button class="preview-trigger" @click="sample = item" :aria-label="'预览' + item.label"></button>
+                <BlockPreview :block="exampleBlock(item.kind)" :files="sampleFiles" />
+                <strong>{{ item.label }}</strong>
+                <span>{{ descriptions[item.kind] }}</span>
+              </div>
+              <button class="add-example" @click="tap(() => addInline(item.kind))">
+                <el-icon><Plus /></el-icon>添加
+              </button>
+              <span class="grip" aria-label="拖动组件" @pointerdown="beginTouch($event, { kind: item.kind })">⠿</span>
+            </article>
+          </div>
         </template>
-        <h3>组件库 <router-link to="/admin/page-components">管理 ↗</router-link></h3>
-
-        <button
-          v-for="item in selectable"
-          :key="item._id"
-          class="tile"
-          draggable="true"
-          :disabled="!item.isActive"
-          @pointerdown="beginTouch($event, { item })"
-          @dragstart="start($event, { item })"
-          @dragend="endDrag"
-          @click="tap(() => insert(item))"
-        >
-          <small>{{ DISPLAY_TYPE_CONFIG[item.displayType]?.label }}</small
-          >{{ item.name }} {{ item.isActive ? '＋' : '（停用）' }}
-        </button>
-        <p v-if="!selectable.length">可在组件库创建轮播图、宫格和视频组件。</p>
         <h3>已发布文章 <router-link to="/admin/content">写文章 ↗</router-link></h3>
         <button
           v-for="article in articles"
@@ -92,6 +90,11 @@
       </div>
       <div v-if="moving" class="ghost" :style="{ top: touchY + 'px' }">{{ moving }}</div>
       <section class="stage">
+        <div class="devices">
+          <button v-for="(_, name) in devices" :key="name" :aria-pressed="device === name" @click="device = name">
+            {{ name }}
+          </button>
+        </div>
         <div class="stage-title">
           <h1>编辑页面</h1>
           <small>{{ blocks.length }} 个组件</small>
@@ -150,8 +153,12 @@
                 <el-icon><Edit /></el-icon>
               </button>
             </div>
-            <div class="sample" inert v-if="visible(block)">
-              <DynamicComponentRenderer canvas :components="[render(block)]" />
+            <div class="sample" :class="{ linked: block.destination && !block.props.hideButton }" v-if="visible(block)">
+              <DynamicComponentRenderer canvas :components="[render(block)]" @move="Object.assign(block.props, $event)" />
+            </div>
+            <div v-else-if="block.enabled && block.inline" class="media-placeholder">
+              <strong>{{ block.inline.text.split('\n')[0] }}</strong>
+              <span>{{ block.inline.kind === 'video' ? '点击选择视频' : '点击选择素材' }}</span>
             </div>
             <p v-else>
               {{
@@ -168,17 +175,61 @@
           </div>
         </div>
       </section>
-      <aside v-if="panel === 'edit'" @keydown.esc="panel = ''">
-        <div class="sheet-title">
-          {{ source(current)?.name || '组件设置' }} <button @click="panel = ''">完成</button>
-        </div>
-        <p v-if="!current">点击画布里的组件进行设置。</p>
-        <template v-else>
-          <label>显示组件 <el-switch v-model="current.enabled" /></label>
+      <el-dialog
+        :model-value="panel === 'edit'"
+        :title="source(current)?.name || '组件设置'"
+        class="block-settings"
+        width="min(96vw, 1240px)"
+        append-to-body
+        destroy-on-close
+        :close-on-click-modal="false"
+        :before-close="closeComponent"
+        @update:model-value="value => { if (!value && panel === 'edit') panel = '' }"
+      >
+        <div v-if="current" v-loading="busy" class="settings-grid">
+          <div class="edit-tabs" role="group" aria-label="组件编辑">
+            <button :aria-pressed="!previewOnly" @click="previewOnly = false">编辑</button>
+            <button :aria-pressed="previewOnly" @click="previewOnly = true">预览</button>
+          </div>
+          <section class="live-panel" :class="{ 'mobile-hidden': !previewOnly }">
+            <div class="preview-toolbar">
+              <h3>实时预览</h3>
+              <div class="devices" role="group" aria-label="预览尺寸">
+                <button v-for="(_, name) in devices" :key="name"
+                  :aria-pressed="liveDevice === name" @click="liveDevice = name">{{ name }}</button>
+              </div>
+            </div>
+            <div ref="liveFrame" class="live-frame" tabindex="0" aria-label="当前组件预览"
+              @click.capture="guardPreview">
+              <div v-if="liveBlock" class="live-page" :style="liveSize">
+                <DynamicComponentRenderer
+                  canvas
+                  :components="[liveBlock]"
+                  :preview-sections="liveSections"
+                  @move="Object.assign(current.props, $event)"
+                />
+              </div>
+              <div v-else class="live-empty">
+                {{ current.inline && !definition(current.inline.kind)?.textOnly ? '选择素材后即可预览' : '添加内容后即可预览' }}
+              </div>
+            </div>
+            <p v-if="!current.enabled">此组件已隐藏，发布时不会显示。</p>
+            <p v-else-if="kind === 'video'">滚动缩放效果可在整页预览中查看。</p>
+          </section>
+          <div class="settings-form" :class="{ 'mobile-hidden': previewOnly }">
+          <section class="content-settings">
+            <h3>内容</h3>
+          <label v-if="current.inline?.kind === 'split'">
+            图片位置
+            <select :value="current.inline.imagePosition || 'left'" @change="current.inline.imagePosition = $event.target.value">
+              <option value="left">左侧</option>
+              <option value="right">右侧</option>
+            </select>
+          </label>
           <BlockInput
             v-if="current.inline"
             :key="current.key"
-            :value="current.inline"
+            :value="current.inline" :pages="destinations"
             @uploading="v => (busy = v)"
           />
           <label v-if="!current.inline && kind === 'markdown'"
@@ -198,6 +249,13 @@
           <p v-if="kind === 'video'">
             填写视频标题后，在预览和发布页滚动即可看到全屏缩放效果。建议使用 2 至 6 个字。
           </p>
+          </section>
+          <section class="options">
+            <h3>显示与布局</h3>
+          <label>显示组件 <el-switch v-model="current.enabled" /></label>
+          <label v-if="current.inline">显示组件名称
+            <el-switch v-model="current.props.showTitle" />
+          </label>
           <label v-if="kind === 'scroll-snap'"
             >宽度
             <select v-model="current.props.widthMode">
@@ -205,46 +263,142 @@
               <option value="narrow">窄</option>
             </select>
           </label>
-          <label v-for="field in fields" :key="field.key"
-            >{{ field.label }}
-            <el-input-number
-              :min="field.min"
-              :max="field.max"
-              :precision="0"
-              :model-value="current[field.group][field.key]"
-              @update:model-value="v => setNumber(field, v)"
-            />
-          </label>
-          <label
-            >背景色
-            <el-color-picker
-              :model-value="current.style.backgroundColor"
-              @change="color => setColor(color)"
-          /></label>
-          <div class="actions">
-            <el-button @click="duplicate">复制</el-button>
-            <el-button type="danger" plain @click="remove">移除</el-button>
+          <div class="layout-values">
+            <label v-for="field in fields" :key="field.key" class="number-row">
+              <span>{{ field.label }} <small v-if="field.group === 'style'">px</small></span>
+              <el-input-number
+                :min="field.min"
+                :max="field.max"
+                :precision="0"
+                :step="field.key === 'interval' ? 500 : 1"
+                :aria-label="field.label"
+                :model-value="current[field.group][field.key] ?? field.fallback"
+                @update:model-value="v => setNumber(field, v)"
+              />
+            </label>
           </div>
+          <p v-if="fields.some(field => field.key === 'height')" class="height-note">
+            {{ kind === 'video' ? '高度为 0 或留空时，视频铺满视口。滚动缩放时始终铺满视口。' : '高度为 0 时自动适应内容。' }}
+          </p>
+          <label class="color-row">
+            背景色
+            <span class="color-value">
+              {{ current.style.backgroundColor || '透明' }}
+              <el-color-picker
+                :model-value="current.style.backgroundColor"
+                aria-label="背景色"
+                @change="setColor"
+              />
+            </span>
+          </label>
+          <div class="link-settings">
+            <label>
+              {{ current.inline && !definition(kind)?.single && !definition(kind)?.textOnly ? "统一跳转" : "跳转方式" }}
+              <select :value="linkMode" @change="changeLink($event.target.value)">
+                <option value="">不跳转</option>
+                <option value="page">我的页面</option>
+                <option value="external">外部网页</option>
+              </select>
+            </label>
+            <label v-if="linkMode === 'page'">目标页面
+              <select v-model="current.destination">
+                <option value="" disabled>请选择已发布且启用的页面</option>
+                <option v-for="target in destinations" :key="target._id" :value="target._id">{{ target.name }}</option>
+              </select>
+            </label>
+            <el-input v-if="linkMode === 'external'" v-model.trim="current.destination"
+              placeholder="https://example.com" maxlength="2048" aria-label="外部网页地址" />
+            <template v-if="linkMode">
+              <label>显示跳转按钮
+                <el-switch :model-value="!current.props.hideButton" @change="current.props.hideButton = !$event" />
+              </label>
+              <template v-if="!current.props.hideButton">
+                <el-input v-model.trim="current.props.buttonText" maxlength="24" placeholder="查看详情" aria-label="按钮文字" />
+                <label>按钮颜色
+                  <select v-model="current.props.buttonTheme">
+                    <option :value="undefined">蓝色</option>
+                    <option value="light">白色</option>
+                    <option value="dark">黑色</option>
+                  </select>
+                </label>
+                <p>可在预览中拖动按钮，或用滑块精确定位。</p>
+                <label v-for="axis in ['X', 'Y']" :key="axis">
+                  {{ axis === 'X' ? '横向' : '纵向' }}位置 (%)
+                  <el-slider :model-value="current.props['button' + axis] ?? (axis === 'X' ? 50 : 80)"
+                    @update:model-value="current.props['button' + axis] = $event" />
+                </label>
+              </template>
+            </template>
+          </div>
+          </section>
+          </div>
+        </div>
+        <template #footer>
+          <el-button class="remove-block" type="danger" plain :disabled="busy" @click="remove">移除</el-button>
+          <el-button :disabled="busy" @click="duplicate">复制</el-button>
+          <el-button type="primary" :disabled="busy" @click="panel = ''">完成</el-button>
         </template>
-      </aside>
+      </el-dialog>
     </div>
+    <el-dialog :model-value="!!sample" :title="sample?.label" width="min(900px,94vw)"
+      append-to-body @close="sample = null">
+      <template v-if="sample">
+        <BlockPreview :block="exampleBlock(sample.kind)" :files="sampleFiles" large />
+        <p class="sample-note">{{ descriptions[sample.kind] }}。预览素材仅供参考，添加后可自行选择。</p>
+      </template>
+      <template #footer>
+        <el-button @click="sample = null">返回组件库</el-button>
+        <el-button type="primary" @click="addInline(sample.kind); sample = null">添加组件</el-button>
+      </template>
+    </el-dialog>
+    <el-dialog v-model="settingsVisible" title="页面设置" width="min(440px, 94vw)" :before-close="closeSettings">
+      <el-form label-position="top">
+        <el-form-item label="页面名称" required>
+          <el-input v-model="settings.name" />
+        </el-form-item>
+        <el-form-item label="页面描述">
+          <el-input v-model="settings.description" type="textarea" :rows="3" />
+        </el-form-item>
+        <el-form-item label="排序">
+          <el-input-number v-model="settings.order" :min="0" :precision="0" />
+        </el-form-item>
+        <el-form-item label="启用页面">
+          <el-switch v-model="settings.isActive" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button :disabled="busy" @click="settingsVisible = false">取消</el-button>
+        <el-button type="primary" :loading="busy" @click="saveSettings">保存设置</el-button>
+      </template>
+    </el-dialog>
     <el-dialog
       v-model="preview"
-      title="手机预览"
-      width="min(480px,100vw)"
-      top="4vh"
+      title="页面预览"
+      width="min(1480px,100vw)"
       destroy-on-close
     >
+      <div class="devices">
+          <button v-for="(_, name) in devices" :key="name" :aria-pressed="device === name" @click="device = name">
+            {{ name }}
+          </button>
+        </div>
       <div class="result" data-video-scroll>
+        <div class="preview-page">
         <DynamicComponentRenderer :components="previewItems" /><el-empty
           v-if="!previewItems.length"
           description="没有可见组件"
         />
+        </div>
       </div>
     </el-dialog>
-    <el-dialog v-model="published" title="已发布" width="min(450px,95vw)">
-      <a :href="getPageUrl(page)" target="_blank" rel="noopener">打开公开页面 ↗</a>
-      <el-button @click="copy">复制链接</el-button>
+    <el-dialog v-model="published" title="页面已发布" width="min(480px,95vw)">
+      <el-input readonly :model-value="getFullPageUrl(page)" aria-label="公开页面链接" @focus="$event.target.select()" />
+      <template #footer>
+        <el-button @click="copy">复制链接</el-button>
+        <el-button tag="a" type="primary" :href="getPageUrl(page)" target="_blank" rel="noopener">
+          打开公开页面 ↗
+        </el-button>
+      </template>
     </el-dialog>
   </main>
 </template>
@@ -259,49 +413,62 @@ import {
   RefreshRight,
   Edit
 } from '@element-plus/icons-vue'
-import {
-  Picture,
-  EditPen,
-  Film,
-  VideoPlay,
-  Grid,
-  List,
-  Postcard,
-  Document,
-  Switch,
-  Refresh,
-  Top,
-  Bottom
-} from '@element-plus/icons-vue'
 import { palette, definition, filled } from '@/config/inlineBlocks'
 import BlockInput from './BlockInput.vue'
-const icons = {
-  Picture,
-  EditPen,
-  Film,
-  VideoPlay,
-  Grid,
-  List,
-  Postcard,
-  Document,
-  Switch,
-  Refresh,
-  Top,
-  Bottom
+import BlockPreview from './BlockPreview.vue'
+import { getFileList } from '@/api/upload'
+
+const groups = {
+  常用: ['spotlight', 'split', 'scroll-snap', 'headline', 'video', 'mosaic', 'metrics', 'explore'],
+  图像: ['image', 'grid', 'list', 'carousel', 'seamless', 'mosaic', 'video'],
+  图文: ['spotlight', 'split', 'detail', 'scroll-snap', 'benefits'],
+  文字: ['headline', 'quote', 'text', 'markdown', 'metrics', 'explore'],
+  导航: ['jump', 'header', 'footer']
 }
-const available = computed(() =>
-  palette.filter(item => schema.value.inlineTypes.includes(item.kind))
-)
+const category = ref('常用')
+const sample = ref(null)
+const sampleFiles = ref([])
+const descriptions = {
+  spotlight: '全幅图片叠加标题', split: '图片和文字并排', 'scroll-snap': '分类筛选与横向滑动',
+  headline: '渐变标题与副标题', video: '滚动时放大视频', mosaic: '突出首图的拼贴布局',
+  metrics: '并排展示数字和单位', explore: '点击展开详细内容', image: '保留图片原始比例',
+  grid: '等宽图片分列排列', list: '大图依次排列', carousel: '逐张切换图片',
+  seamless: '连续滚动图片', detail: '每张图片配独立说明', benefits: '点击卡片打开详情',
+  quote: '深色背景突出短句', text: '富文本段落', markdown: '标题、列表和链接',
+  jump: '跳到本页指定组件', header: '页面顶部标题', footer: '页面底部说明'
+}
+const query = ref('')
+const available = computed(() => {
+  const keys = query.value || category.value === '全部'
+    ? palette.map(item => item.kind)
+    : groups[category.value]
+  return keys.map(definition).filter(item => schema.value.inlineTypes.includes(item.kind) &&
+    (item.label + descriptions[item.kind]).toLowerCase().includes(query.value.toLowerCase()))
+})
 const target = ref(-1)
 const mouseDrag = ref(false)
 const panel = ref(''),
   canvas = ref(),
   moving = ref(''),
   touchY = ref(0)
+watch(panel, value => {
+  if (value !== 'add') return
+  query.value = ''
+  category.value = '常用'
+  if (!sampleFiles.value.length) {
+    getFileList({ fileType: 'image', limit: 6 }).then(({ data }) => {
+      sampleFiles.value = data.list.filter(item => item.fileType === 'image').map(item => item.path)
+    }).catch(() => { sampleFiles.value = [] })
+  }
+  nextTick(() => document.querySelector('.picker .close')?.focus())
+})
 let suppressUntil = 0,
   cancelPointer
 function tap(action) {
   if (performance.now() > suppressUntil) action()
+}
+function closeComponent(done) {
+  if (!busy.value) done()
 }
 function editBlock(i) {
   tap(() => {
@@ -334,7 +501,6 @@ function beginTouch(event, data) {
     drag = data
     moving.value =
       definition(data.kind)?.label ||
-      data.item?.name ||
       data.article?.title ||
       source(blocks.value[data.from])?.name ||
       '移动组件'
@@ -359,6 +525,7 @@ function beginTouch(event, data) {
 }
 onBeforeUnmount(() => cancelPointer?.())
 
+import { updatePage } from '@/api/page'
 import { layout, loadLibrary, content } from '@/api/studio'
 import { createPageComponent } from '@/api/pageComponent'
 import { getFullPageUrl, getPageUrl } from '@/utils/pageUtils'
@@ -376,15 +543,73 @@ const busy = ref(false),
   preview = ref(false),
   published = ref(false),
   previewItems = ref([])
+const settingsVisible = ref(false)
+const settings = ref({})
+function openSettings() {
+  const { name, description = '', order = 0, isActive = true } = page.value
+  settings.value = { name, description: description || '', order, isActive }
+  settingsVisible.value = true
+}
+function closeSettings(done) {
+  if (!busy.value) done()
+}
+function saveSettings() {
+  const name = settings.value.name.trim()
+  if (!name) return ElMessage.warning('请输入页面名称')
+  return run(async () => {
+    const data = { ...settings.value, name, description: settings.value.description.trim(), order: settings.value.order || 0 }
+    const result = await updatePage(id, { ...data, revision: revision.value })
+    if (result.code !== 200) throw new Error(result.message || '保存设置失败')
+    revision.value = result.data.revision
+    Object.assign(page.value, data)
+    settingsVisible.value = false
+    ElMessage.success('页面设置已保存')
+  })
+}
+const viewportHeights = { 手机: 844, 平板: 1024, 电脑: 900 }
+const devices = { 手机: 390, 平板: 768, 电脑: 1440 }
+const device = ref('手机')
+const liveDevice = ref('手机')
+const previewOnly = ref(false)
+const liveFrame = ref(null)
+const frameWidth = ref(0)
+watch(panel, value => {
+  if (value === 'edit') {
+    liveDevice.value = device.value
+    previewOnly.value = false
+  }
+})
+watch(liveFrame, (frame, _, cleanup) => {
+  if (!frame) return
+  const observer = new ResizeObserver(([entry]) => {
+    frameWidth.value = entry.contentRect.width
+  })
+  observer.observe(frame)
+  cleanup(() => observer.disconnect())
+}, { flush: 'post' })
+const liveSize = computed(() => ({
+  '--video-viewport': viewportHeights[liveDevice.value] + 'px',
+  width: devices[liveDevice.value] + 'px',
+  zoom: Math.min(1, (frameWidth.value || 390) / devices[liveDevice.value])
+}))
+const deviceHeight = computed(() => viewportHeights[device.value] + 'px')
+const deviceWidth = computed(() => devices[device.value] + 'px')
 const index = ref(0),
   revision = ref(0),
   hasDraft = ref(false),
   baseline = ref('[]')
 let drag = null,
   serial = 0
-const selectable = computed(() =>
-  library.value.filter(item => item.displayType !== 'markdown' || item.items.length)
-)
+const destinations = ref([])
+const linkMode = computed(() => {
+  const value = current.value?.destination
+  if (value === undefined) return ''
+  return value === '' || value.startsWith('YM_') ? 'page' : 'external'
+})
+function changeLink(mode) {
+  if (!mode) delete current.value.destination
+  else current.value.destination = mode === 'page' ? '' : 'https://'
+}
 const current = computed(() => blocks.value[index.value])
 const source = block =>
   block?.inline
@@ -433,12 +658,25 @@ function render(block) {
   return {
     ...item,
     instanceId: block.key,
+    destination: block.destination,
     style: block.style,
     props: block.props,
     widthMode: block.props.widthMode || item.widthMode,
     content: articleBodies.value[block.contentId] || articleFor(block)
   }
 }
+function guardPreview(event) {
+  if (event.target.closest('a[href], .back-button, .clickable, .view-button')) {
+    event.preventDefault()
+    event.stopPropagation()
+  }
+}
+const liveSections = computed(() => kind.value === 'jump' ? blocks.value.filter(visible).map(render) : [])
+const liveBlock = computed(() => {
+  const block = current.value
+  if (!block || !visible({ ...block, enabled: true })) return null
+  return render(block)
+})
 const labels = {
   columns: '列数',
   interval: '间隔 (ms)',
@@ -454,10 +692,12 @@ const fields = computed(() =>
     if (
       !labels[key] ||
       (key === 'columns' && kind.value !== 'grid') ||
-      (key === 'interval' && kind.value !== 'carousel')
+      (key === 'interval' && kind.value !== 'carousel') ||
+      (key === 'height' && ['jump', 'benefits', 'explore', 'scroll-snap', 'quote', 'split', 'mosaic'].includes(kind.value))
     )
       return []
-    return [{ group, key, label: labels[key], ...rule }]
+    const fallback = key === 'columns' ? 3 : key === 'interval' ? 4000 : 0
+    return [{ group, key, label: labels[key], fallback, ...rule }]
   })
 )
 function setNumber(field, v) {
@@ -470,7 +710,12 @@ function setColor(color) {
 }
 const serialize = () => JSON.stringify(blocks.value.map(({ key, ...block }) => block))
 const dirty = computed(() => serialize() !== baseline.value)
-const leave = () => !dirty.value || window.confirm('丢弃尚未保存的页面修改？')
+async function leave() {
+  if (!dirty.value) return true
+  return ElMessageBox.confirm('未保存的页面修改将丢失。', '放弃修改？', {
+    confirmButtonText: '放弃修改', cancelButtonText: '继续编辑', confirmButtonClass: 'el-button--danger'
+  }).then(() => true).catch(() => false)
+}
 onBeforeRouteLeave(leave)
 function unload(event) {
   if (dirty.value) {
@@ -505,17 +750,19 @@ async function run(fn) {
     busy.value = false
   }
 }
-function load() {
-  if (!leave()) return
+async function load() {
+  if (!await leave()) return
   return run(async () => {
-    const [draft, rules, items] = await Promise.all([
+    const [draft, rules, items, pages] = await Promise.all([
       layout('draft', { id }),
       layout('schema'),
-      loadLibrary('/components')
+      loadLibrary('/components'),
+      loadLibrary('/pages', { summary: true, isPublished: true, isActive: true })
     ])
     const doc = draft.page
     articles.value = await loadLibrary('/public/articles', { ownerId: doc.ownerId })
     articleBodies.value = {}
+    destinations.value = pages.filter(target => target._id !== id)
     library.value = items
     schema.value = rules
     page.value = doc
@@ -525,31 +772,61 @@ function load() {
     ready.value = true
   })
 }
+function addCollection() {
+  const sequence = ['jump', 'headline', 'spotlight', 'scroll-snap', 'benefits', 'split', 'explore']
+  if (blocks.value.length + sequence.length > schema.value.maxBlocks) return ElMessage.warning('剩余组件位置不足')
+  const start = blocks.value.length
+  for (const kind of sequence) addInline(kind)
+  index.value = start + 2
+}
+
+function exampleBlock(kind) {
+  const examples = {
+    jump: '沉浸式封面\n滑动卡片\n服务卡片\n双栏图文\n展开介绍',
+    benefits: '配送方式 | 查看配送范围 | 在这里填写配送时间和费用。\n售后服务 | 查看服务说明 | 在这里填写退换流程。',
+    explore: '产品特点 | 填写产品的主要亮点。\n使用场景 | 介绍适合的使用场景。',
+    quote: '把每一天，过成喜欢的样子。',
+    split: '轻装出发\n从城市街头走到山间小径。',
+    mosaic: '',
+    headline: '轻装出发\n探索城市里的每一条小路。',
+    metrics: '24 小时 | 续航时间\n180 克 | 机身重量\n30 分钟 | 快速充电',
+    spotlight: '山间晨光\n在第一缕阳光里出发。',
+    image: '清晨的山谷',
+    text: '周末去山里走走，沿着溪流一路向上，看看林间的晨光。',
+    carousel: '沿途风景',
+    video: '山间一日',
+    grid: '精选风景',
+    list: '旅行日记',
+    detail: '山间小径\n沿着木栈道步行十分钟，就能看到山谷里的瀑布。',
+    markdown: '## 旅行日记\n\n清晨，我们沿着溪流出发。',
+    'scroll-snap': '',
+    seamless: '风景集锦',
+    header: '我的站点',
+    footer: '感谢来访'
+  }
+  const settings = {
+    grid: { columns: 2 },
+    carousel: { autoplay: true, interval: 4000 },
+    video: { autoplay: true },
+    'scroll-snap': { widthMode: 'wide' }
+  }
+  const media = !definition(kind).textOnly
+  return {
+    inline: { kind, text: examples[kind], files: [] },
+    props: settings[kind] || {},
+    style: {
+      paddingX: media ? 0 : 16,
+      paddingY: media ? 0 : 12,
+      marginTop: 12,
+      borderRadius: media ? 16 : 0,
+      height: 0
+    },
+    enabled: true
+  }
+}
 function addInline(kind, at = blocks.value.length) {
   if (blocks.value.length >= schema.value.maxBlocks) return ElMessage.warning('已达组件数量上限')
-  const defaults = {
-    text: '在这里写下你的文字',
-    header: '我的站点',
-    footer: '感谢来访',
-    markdown: '## 我的文章\n\n在这里写下正文。'
-  }
-  const props =
-    kind === 'grid'
-      ? { columns: 2 }
-      : kind === 'video'
-        ? { autoplay: true }
-        : kind === 'scroll-snap'
-          ? { widthMode: 'wide' }
-          : {}
-  const style =
-    kind === 'text' ? { paddingX: 16, paddingY: 12 } : kind === 'video' ? { height: 240 } : {}
-  blocks.value.splice(at, 0, {
-    inline: { kind, text: defaults[kind] || '', files: [] },
-    props,
-    style,
-    enabled: true,
-    key: ++serial
-  })
+  blocks.value.splice(at, 0, { ...exampleBlock(kind), key: ++serial })
   index.value = at
   panel.value = 'edit'
   nextTick(() => document.querySelector('.phone .selected')?.scrollIntoView({ block: 'nearest' }))
@@ -560,7 +837,7 @@ function insert(item, at = blocks.value.length, contentId) {
     componentId: item._id,
     enabled: true,
     props: {},
-    style: {},
+    style: { paddingX: 0, paddingY: 0, marginTop: 12, borderRadius: 0, height: 0 },
     contentId,
     key: ++serial
   })
@@ -605,8 +882,7 @@ function drop(at) {
   endDrag()
   if (!data) return
   if (data.kind) return addInline(data.kind, at)
-  if (data.item) insert(data.item, at)
-  else if (data.article) addArticle(data.article, at)
+  if (data.article) addArticle(data.article, at)
   else move(data.from, data.from < at ? at - 1 : at)
 }
 function move(from, to) {
@@ -628,7 +904,7 @@ function remove() {
   blocks.value.splice(index.value, 1)
   index.value = Math.max(0, Math.min(index.value, blocks.value.length - 1))
 }
-function commit(action) {
+async function commit(action) {
   if (action === 'publish') {
     const empty = blocks.value.findIndex(b => b.enabled && b.inline && !filled(b.inline))
     if (empty !== -1) {
@@ -641,9 +917,10 @@ function commit(action) {
   if (
     action === 'publish' &&
     !blocks.value.some(visible) &&
-    !window.confirm('没有可见组件，仍要发布空白页面？')
-  )
-    return
+    !await ElMessageBox.confirm('页面没有可见组件。', '发布空白页面？', {
+      confirmButtonText: '仍要发布', cancelButtonText: '继续编辑'
+    }).then(() => true).catch(() => false)
+  ) return
   return run(async () => {
     if (action !== 'preview' || dirty.value) {
       const saved = await layout('saveDraft', {
@@ -673,7 +950,9 @@ async function copy() {
     await navigator.clipboard.writeText(getFullPageUrl(page.value))
     ElMessage.success('链接已复制')
   } catch {
-    window.prompt('复制页面链接', getFullPageUrl(page.value))
+    await ElMessageBox.alert(getFullPageUrl(page.value), '请手动复制链接', {
+      confirmButtonText: '完成'
+    }).catch(() => {})
   }
 }
 </script>
@@ -735,8 +1014,8 @@ label,
   align-items: center;
 }
 .top {
-  max-width: 480px;
-  gap: 18px;
+  max-width: 1472px;
+  gap: clamp(4px, 2vw, 18px);
   margin: auto;
   padding: 10px 18px 10px 10px;
 }
@@ -765,6 +1044,8 @@ label,
   color: var(--secondary);
 }
 .top button {
+  flex-shrink: 0;
+  white-space: nowrap;
   min-height: 36px;
   font-size: 14px;
 }
@@ -775,7 +1056,7 @@ label,
   padding: 0 17px;
 }
 .editor {
-  max-width: 480px;
+  max-width: 1472px;
   margin: auto;
   padding: 30px 16px calc(126px + env(safe-area-inset-bottom));
 }
@@ -799,6 +1080,19 @@ aside p {
 }
 .stage > p {
   padding: 6px 5px 16px;
+}
+.media-placeholder {
+  display: grid;
+  place-content: center;
+  gap: 8px;
+  min-height: 180px;
+  background: #f5f5f7;
+  text-align: center;
+  color: #555;
+}
+.media-placeholder span {
+  font-size: 14px;
+  color: var(--secondary);
 }
 .block {
   margin-bottom: 18px;
@@ -831,7 +1125,6 @@ aside p {
   color: #97979d;
 }
 .handle,
-.tool,
 .tile {
   touch-action: none;
   user-select: none;
@@ -854,6 +1147,7 @@ aside p {
   margin: 0 6px 6px;
   border-radius: 16px;
 }
+.sample.linked { max-height: none; }
 .block > p,
 .drop {
   padding: 32px 14px;
@@ -932,20 +1226,14 @@ aside p {
   position: fixed;
   inset: 0;
   z-index: 41;
-  background: #0004;
+  background: rgb(24 25 30 / 36%);
+  backdrop-filter: blur(12px) saturate(120%);
 }
 aside {
   position: fixed;
   z-index: 42;
-  bottom: 0;
   left: 50%;
-  transform: translateX(-50%);
-  background: #fff;
-  border-radius: 28px 28px 0 0;
-  padding: 0 20px calc(26px + env(safe-area-inset-bottom));
-  width: min(100%, 480px);
-  max-height: 72vh;
-  max-height: 72dvh;
+  background: white;
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -964,17 +1252,6 @@ aside.moving {
   font-size: 23px;
   letter-spacing: -0.03em;
   font-weight: 600;
-}
-.sheet-title:before {
-  content: '';
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  border-radius: 8px;
-  width: 36px;
-  height: 4px;
-  background: #d2d2d7;
 }
 .sheet-title button {
   font-size: 16px;
@@ -1003,24 +1280,6 @@ h3 a {
   gap: 12px 8px;
   margin: 18px 0 25px;
 }
-.palette .tool {
-  flex-direction: column;
-  color: #1d1d1f;
-  font-size: 12px;
-  gap: 7px;
-  cursor: grab;
-}
-.tool .el-icon {
-  font-size: 24px;
-  color: #0066cc;
-  background: #f5f5f7;
-  border-radius: 17px;
-  width: 100%;
-  height: 54px;
-}
-.tool:active .el-icon {
-  background: #e1edff;
-}
 aside button.tile {
   display: flex;
   width: 100%;
@@ -1043,80 +1302,223 @@ label {
   font-size: 15px;
   border-bottom: 1px solid #e8e8ed;
 }
-select {
-  max-width: 52%;
-  border: 0;
-  color: var(--blue);
-  font: inherit;
-  background: var(--mist);
-  border-radius: 10px;
-  padding: 6px;
-}
-.actions {
-  justify-content: space-between;
-  margin-top: 20px;
-}
-aside :deep(.el-textarea__inner) {
-  background: #f5f5f7;
-  box-shadow: none;
-  border-radius: 14px;
-  padding: 14px;
-  font-size: 16px;
-  line-height: 1.55;
-  resize: none;
+.settings-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: clamp(24px, 4vw, 48px);
   color: #1d1d1f;
-  margin: 12px 0;
+  font-size: 15px;
 }
-aside :deep(.el-textarea__inner:focus) {
-  box-shadow: inset 0 0 0 1.5px #0071e3;
+.settings-grid section, .settings-form { min-width: 0; }
+.settings-form { display: grid; gap: 28px; }
+.live-panel {
+  align-self: start;
+  position: sticky;
+  top: 0;
 }
-aside :deep(.el-input-number) {
-  width: 138px;
+.preview-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.preview-toolbar h3, .preview-toolbar .devices { margin: 0; }
+.preview-toolbar .devices button { padding: 8px 14px; font-size: 14px; }
+.live-frame {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  max-height: min(60dvh, 720px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 22px;
+  background: #f5f5f7;
+  outline-offset: -3px;
+}
+.live-page {
+  background: #fff;
+  overflow: clip;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+}
+.live-empty { padding: 100px 16px; color: #6e6e73; }
+.edit-tabs { display: none; }
+.settings-grid .preview-toolbar h3 { margin: 0; }
+.settings-grid h3 {
+  margin: 0 0 16px;
+  font-size: 21px;
+  letter-spacing: -.025em;
+}
+.settings-grid p { color: #6e6e73; margin: 12px 0; line-height: 1.55; }
+.settings-grid label {
+  min-height: 44px;
+  gap: 12px;
+  border: 0;
+  font-weight: 400;
+}
+.settings-grid select {
+  max-width: 62%;
+  min-height: 40px;
+  padding-block: 8px;
+  background-color: #f5f5f7;
+  color: #1d1d1f;
+  border-radius: 14px;
+}
+.settings-grid :deep(.el-slider) { max-width: 52%; margin-right: 10px; }
+.options {
+  align-self: start;
+  padding: 24px;
+  border-radius: 22px;
+  background: #f5f5f7;
+  container-type: inline-size;
+}
+.options h3 { margin-bottom: 12px; }
+.options :deep(.el-switch) { --el-switch-on-color: #0071e3; }
+.options select { background-color: white; }
+.layout-values {
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid #dedee3;
+  margin-top: 12px;
+  padding-top: 18px;
+}
+.number-row small { margin-left: 4px; font-size: 12px; color: #77777c; }
+.settings-grid .number-row { min-height: 36px; }
+.settings-grid :deep(.el-input-number) {
+  width: 124px;
+  flex-shrink: 0;
+  max-width: 52%;
   --el-input-height: 36px;
 }
-aside :deep(.el-input-number .el-input__wrapper) {
-  background: var(--mist);
-  box-shadow: none;
+.settings-grid :deep(.el-input-number .el-input__wrapper) {
+  min-height: 36px;
+  height: 36px;
+  padding: 0 32px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 2px #00000008;
 }
-aside :deep(.el-input-number .el-input__inner) {
-  font-size: 16px;
+.settings-grid :deep(.el-input-number .el-input__wrapper.is-focus) {
+  box-shadow: 0 0 0 2px #0071e3;
+}
+.settings-grid :deep(.el-input-number .el-input__inner) {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
   color: #1d1d1f;
 }
-aside :deep(.el-input-number__increase),
-aside :deep(.el-input-number__decrease) {
-  background: var(--mist);
-  color: var(--blue);
-  border-color: #dedee3;
-}
-.actions .el-button:not(.el-button--danger) {
-  background: var(--mist);
-  color: var(--blue);
+.settings-grid :deep(.el-input-number__increase),
+.settings-grid :deep(.el-input-number__decrease) {
+  width: 32px;
+  height: 34px;
+  background: transparent;
+  color: #0066cc;
   border: 0;
 }
-.actions .el-button--danger {
-  border: 0;
-  background: #fff2f1;
-  color: #c22319;
+.settings-grid :deep(.el-input-number .is-disabled) { color: #a5a5ab; }
+.settings-grid .height-note { font-size: 13px; margin: 12px 0 4px; }
+.color-row { margin-top: 12px; }
+.color-value { display: inline-flex; align-items: center; gap: 10px; color: #6e6e73; font-size: 14px; }
+.color-value :deep(.el-color-picker__trigger) { border-radius: 10px; background: white; border: 0; }
+.link-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  border-top: 1px solid #dedee3;
+  margin-top: 18px;
+  padding-top: 16px;
 }
-.actions .el-button {
-  border-radius: 22px;
-  padding: 0 24px;
-  height: 40px;
+.link-settings label {
+  min-height: 40px;
+}
+.link-settings select {
+  width: min(52%, 180px);
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.link-settings :deep(.el-input__wrapper) {
+  min-height: 44px;
+  padding-inline: 14px;
+  border-radius: 14px;
+}
+.link-settings p {
+  margin: 0;
+  font-size: 14px;
+}
+@container (max-width: 260px) {
+  .link-settings label:has(select) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .link-settings select {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+@container (max-width: 250px) {
+  .number-row small { display: none; }
+  .settings-grid .number-row { gap: 6px; }
+}
+:global(.block-settings .el-dialog__footer .remove-block.el-button) {
+  margin-inline-end: auto;
+  background: #fff0ef;
+  color: #bf241c;
+}
+:global(.block-settings .el-dialog__footer .remove-block.el-button:hover:not(.is-disabled)) {
+  background: #ffe1de;
+}
+@media (max-width: 760px) {
+  .settings-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .edit-tabs {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    padding: 4px;
+    gap: 4px;
+    background: #f5f5f7;
+    border-radius: 24px;
+  }
+  .edit-tabs button { flex: 1; min-height: 40px; border-radius: 22px; }
+  .edit-tabs button[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 5px #0001; }
+  .mobile-hidden { display: none; }
+  .live-panel { position: static; }
+  .live-frame { max-height: 48dvh; }
+  .options { padding: 18px; }
+}
+.devices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.devices button {
+  flex: none;
+  padding: 8px 18px;
+  border-radius: 20px;
+  background: #eee;
+}
+.devices button[aria-pressed="true"] {
+  background: #0071e3;
+  color: white;
+}
+.stage {
+  overflow-x: auto;
+}
+.phone { --video-viewport: v-bind(deviceHeight); }
+.phone,
+.preview-page {
+  width: v-bind(deviceWidth);
+  margin-inline: auto;
 }
 .result {
   --video-viewport: 76vh;
-  --video-viewport: 76dvh;
+  --video-viewport: min(72dvh, calc(100dvh - 200px));
   max-height: var(--video-viewport);
   overscroll-behavior: contain;
   overflow: auto;
-}
-.studio :deep(.el-dialog) {
-  border-radius: 24px;
-  overflow: hidden;
-  box-shadow: 0 8px 30px #0001;
-}
-.studio :deep(.el-dialog__body > a) {
-  margin-right: 18px;
 }
 @media (max-width: 355px) {
   .editor {
@@ -1128,8 +1530,78 @@ aside :deep(.el-input-number__decrease) {
   aside {
     padding-inline: 14px;
   }
-  .palette .tool {
-    font-size: 11px;
-  }
+
+}
+
+.picker {
+  width: min(94vw, 1080px);
+  max-height: 88dvh;
+  padding: 0 clamp(20px, 3vw, 44px) 36px;
+  bottom: 50%;
+  transform: translate(-50%, 50%);
+  border-radius: 30px;
+  box-shadow: 0 24px 90px #0002;
+  container-type: inline-size;
+}
+.picker .sheet-title {
+  font-size: clamp(26px, 4cqw, 40px);
+  padding: 30px 0 18px;
+}
+.picker .sheet-title .close { width: 40px; height: 40px }
+.picker-tools { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 24px }
+.picker-tools input {
+  flex: 1 1 220px;
+  min-width: 0;
+  border: none;
+  border-radius: 24px;
+  background: #f5f5f7;
+  padding: 12px 20px;
+  font-size: 16px;
+}
+.picker .collection {
+  color: white;
+  background: #0071e3;
+  border-radius: 24px;
+  padding: 12px 22px;
+  min-height: 46px;
+}
+.categories { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none }
+.categories button { flex: none; padding: 10px 18px; border-radius: 24px; background: #f5f5f7 }
+.categories button[aria-pressed="true"] { background: #1d1d1f; color: white }
+.picker .palette {
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 18px;
+}
+.preview-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #e6e6eb;
+  border-radius: 20px;
+  overflow: hidden;
+  background: white;
+  transition: box-shadow .2s, transform .2s;
+}
+.preview-card .show-example { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 6px; text-align: left }
+.preview-trigger { position: absolute; inset: 0; z-index: 1; }
+.preview-trigger:focus-visible { outline: 3px solid #0071e3; outline-offset: -4px; border-radius: 16px }
+.show-example strong { font-size: 18px; margin: 10px 16px 0 }
+.show-example > span { color: #666; font-size: 14px; margin: 0 16px 14px }
+.preview-card .add-example { margin: auto 14px 14px; border-radius: 22px; min-height: 40px; color: #0066cc; background: #eff6ff }
+.sample-note { margin-top: 16px; color: #666 }
+.grip { z-index: 2; display: none; touch-action: none }
+@media (hover: hover) {
+  .preview-card:hover { box-shadow: 0 10px 28px #0001; transform: translateY(-3px) }
+}
+@media (pointer: coarse) {
+  .grip { background: #ffffffdd; border-radius: 50%; display: grid; place-items: center; position: absolute; top: 0; right: 0; width: 40px; height: 40px; color: #86868b }
+}
+@media (max-width: 640px) {
+  .picker { width: 100%; bottom: 0; transform: translateX(-50%); border-radius: 26px 26px 0 0; max-height: 92dvh; padding-bottom: calc(32px + env(safe-area-inset-bottom)) }
+  .picker .palette { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+  .picker .collection { flex: 1 }
+  .show-example strong { font-size: 16px; margin-inline: 10px }
+  .show-example > span { font-size: 12px; margin-inline: 10px }
+  .preview-card .add-example { margin-inline: 10px }
 }
 </style>

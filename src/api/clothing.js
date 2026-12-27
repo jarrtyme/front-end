@@ -15,7 +15,8 @@ export function createClothing(data) {
  * @param {Object} params - 查询参数
  * @param {number} params.page - 页码
  * @param {number} params.limit - 每页数量
- * @param {Object} params.query - 查询条件
+ * @param {string} params.keyword - 货号包含匹配
+ * @param {string} params.itemNumber - 货号精确匹配
  * @returns {Promise}
  */
 export function findClothing(params) {

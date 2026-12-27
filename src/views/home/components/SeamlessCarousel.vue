@@ -28,7 +28,7 @@
                 v-if="item.url"
                 class="default-item"
                 :class="{ clickable: isClickable(item) }"
-                @click="handleItemClick(item)"
+                v-bind="linkAttributes(item)"
               >
                 <img
                   v-if="isImage(item)"
@@ -56,13 +56,10 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
-import { useRouter } from 'vue-router'
 import { gsap } from 'gsap'
 import VideoPlayer from '@/components/VideoPlayer.vue'
 import { isImage, isVideo } from '@/composables/useMediaType'
-import { handleItemClick as handleItemClickUtil } from '@/utils/linkHandler'
-
-const router = useRouter()
+import { useMediaLink } from '@/composables/useMediaLink'
 
 const props = defineProps({
   // 数据列表
@@ -104,15 +101,7 @@ const props = defineProps({
   }
 })
 
-// 判断是否可点击
-const isClickable = item => {
-  return !!(item?.link || props.link)
-}
-
-// 处理点击事件
-const handleItemClick = item => {
-  handleItemClickUtil(item, props.link, router)
-}
+const { isClickable, linkAttributes } = useMediaLink(props)
 
 const containerRef = ref(null)
 const wrapperRef = ref(null)

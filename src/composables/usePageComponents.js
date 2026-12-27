@@ -82,7 +82,8 @@ export function getVideoSrc(component) {
  * @returns {string} 视频高度
  */
 export function getVideoHeight(component) {
-  return '100%'
+  const height = component.style?.height
+  return height > 0 ? height + 'px' : 'var(--video-viewport, 100dvh)'
 }
 
 /**

@@ -349,23 +349,4 @@ defineExpose({
   }
 }
 
-// 滚动条样式
-.markdown-preview-container::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-.markdown-preview-container::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 4px;
-}
-
-.markdown-preview-container::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 4px;
-
-  &:hover {
-    background: rgba(255, 255, 255, 0.3);
-  }
-}
 </style>

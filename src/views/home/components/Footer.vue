@@ -1,12 +1,15 @@
 <template>
   <el-footer>
     <div class="footer-content">
-      <h3 v-for="(line, index) in footerLines.slice(0, -1)" :key="index">
+      <div v-if="richHtml" v-html="richHtml"></div>
+        <template v-else>
+        <h3 v-for="(line, index) in footerLines.slice(0, -1)" :key="index">
         {{ line }}
       </h3>
       <p v-if="footerLines.length > 0" class="footer-last-line">
         {{ footerLines[footerLines.length - 1] }}
       </p>
+        </template>
     </div>
   </el-footer>
 </template>
@@ -15,6 +18,7 @@
 import { computed } from 'vue'
 
 const props = defineProps({
+  richHtml: String,
   items: {
     type: Array,
     default: () => []

@@ -14,7 +14,7 @@
               <div
                 class="default-item"
                 :class="{ clickable: isClickable(item) }"
-                @click="handleItemClick(item)"
+                v-bind="linkAttributes(item)"
               >
                 <img
                   v-if="isImage(item)"
@@ -44,37 +44,37 @@
     </div>
 
     <!-- 可选的导航箭头 -->
-    <div v-if="showArrows" class="carousel-arrows">
-      <el-icon v-show="!atStart" class="arrow left-arrow" @click="scrollToPrev">
-        <ArrowLeft />
-      </el-icon>
-      <el-icon v-show="!atEnd" class="arrow right-arrow" @click="scrollToNext">
-        <ArrowRight />
-      </el-icon>
-    </div>
+    <CarouselArrows
+      v-if="showArrows && items.length > 1"
+      :at-start="atStart"
+      :at-end="atEnd"
+      hide-disabled
+      @prev="scrollToPrev"
+      @next="scrollToNext"
+    />
 
     <!-- 可选的指示器 -->
     <div v-if="showIndicators" class="carousel-indicators">
-      <span
+      <button
         v-for="(item, index) in items"
         :key="index"
+        type="button"
+        :aria-label="`跳转到第 ${index + 1} 张`"
+        :aria-current="currentIndex === index ? 'true' : undefined"
         class="indicator"
         :class="{ active: currentIndex === index }"
         @click="scrollToIndex(index)"
-      ></span>
+      ></button>
     </div>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { useRouter } from 'vue-router'
-import { ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
+import CarouselArrows from './CarouselArrows.vue'
 import VideoPlayer from '@/components/VideoPlayer.vue'
 import { isImage, isVideo } from '@/composables/useMediaType'
-import { handleItemClick as handleItemClickUtil } from '@/utils/linkHandler'
-
-const router = useRouter()
+import { useMediaLink } from '@/composables/useMediaLink'
 
 const props = defineProps({
   // 轮播数据
@@ -120,15 +120,7 @@ const props = defineProps({
   }
 })
 
-// 判断是否可点击
-const isClickable = item => {
-  return !!(item?.link || props.link)
-}
-
-// 处理点击事件
-const handleItemClick = item => {
-  handleItemClickUtil(item, props.link, router)
-}
+const { isClickable, linkAttributes } = useMediaLink(props)
 
 const scrollContainer = ref(null)
 const currentIndex = ref(0)
@@ -189,27 +181,6 @@ const scrollToNext = () => scrollToIndex(currentIndex.value + 1)
   scroll-snap-type: x mandatory;
   scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
-  /* 隐藏滚动条但保持滚动功能 */
-  scrollbar-width: none; /* Firefox */
-  -ms-overflow-style: none; /* IE and Edge */
-
-  /* Chrome, Safari, Opera - 隐藏滚动条 */
-  &::-webkit-scrollbar {
-    display: none;
-    width: 0;
-    height: 0;
-    background: transparent;
-  }
-
-  &::-webkit-scrollbar-track {
-    display: none;
-    background: transparent;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    display: none;
-    background: transparent;
-  }
 }
 
 .scroll-snap-content {
@@ -282,44 +253,6 @@ const scrollToNext = () => scrollToIndex(currentIndex.value + 1)
 }
 
 /* 箭头样式 */
-.carousel-arrows {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  pointer-events: none;
-  padding: 0 16px;
-  z-index: 10;
-}
-
-.arrow {
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: rgba(255, 255, 255, 0.9);
-  border-radius: 50%;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  font-size: 20px;
-  color: #475669;
-  pointer-events: all;
-}
-
-.arrow:hover {
-  background-color: rgba(255, 255, 255, 1);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-  transform: scale(1.1);
-}
-
-.arrow:active {
-  transform: scale(0.95);
-}
-
 /* 指示器样式 */
 .carousel-indicators {
   display: flex;

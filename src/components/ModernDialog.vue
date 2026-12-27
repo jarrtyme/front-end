@@ -4,37 +4,14 @@
     :width="width"
     :close-on-click-modal="closeOnClickModal"
     :close-on-press-escape="closeOnPressEscape"
-    :show-close="false"
+    :title="title"
     :before-close="handleBeforeClose"
     class="modern-dialog"
-    draggable
-    @close="handleClose"
+    @close="emit('close')"
   >
-    <!-- 标题区域 -->
-    <template #header>
-      <div class="modern-dialog-header">
-        <div v-if="subtitle || title" class="header-content">
-          <div v-if="subtitle" class="header-subtitle">{{ subtitle }}</div>
-          <div v-if="title" class="header-title">{{ title }}</div>
-        </div>
-        <button class="close-button" @click="handleClose">
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 16 16"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <path
-              d="M12 4L4 12M4 4L12 12"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </button>
-      </div>
+    <template v-if="subtitle" #header="{ titleId, titleClass }">
+      <div class="header-subtitle">{{ subtitle }}</div>
+      <h2 :id="titleId" :class="titleClass">{{ title }}</h2>
     </template>
 
     <!-- 内容区域 -->
@@ -67,11 +44,12 @@
     </div>
 
     <!-- Footer 插槽 -->
-    <template #footer>
+    <template v-if="!hideFooter" #footer>
       <div v-if="$slots.footer" class="footer-slot">
         <slot name="footer"></slot>
       </div>
       <div v-else class="footer-default">
+        <el-button :disabled="confirmLoading" @click="requestClose">取消</el-button>
         <el-button type="primary" :loading="confirmLoading" @click="handleConfirm">
           {{ confirmText }}
         </el-button>
@@ -81,7 +59,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { computed } from 'vue'
 
 const props = defineProps({
   // 控制显示/隐藏
@@ -92,7 +70,7 @@ const props = defineProps({
   // 对话框宽度
   width: {
     type: [String, Number],
-    default: '90%'
+    default: '560px'
   },
   // 主标题
   title: {
@@ -124,6 +102,7 @@ const props = defineProps({
     type: Function,
     default: null
   },
+  hideFooter: Boolean,
   // 确认按钮文本
   confirmText: {
     type: String,
@@ -149,19 +128,16 @@ const imageList = computed(() => {
   return props.images.map(img => (typeof img === 'string' ? img : img.url || img))
 })
 
-// 处理关闭
-const handleClose = () => {
-  dialogVisible.value = false
-  emit('close')
+function handleBeforeClose(done) {
+  if (props.confirmLoading) return
+  if (props.beforeClose) props.beforeClose(done)
+  else done()
 }
 
-// 处理关闭前回调
-const handleBeforeClose = done => {
-  if (props.beforeClose) {
-    props.beforeClose(done)
-  } else {
-    done()
-  }
+function requestClose() {
+  handleBeforeClose(() => {
+    dialogVisible.value = false
+  })
 }
 
 // 处理图片点击
@@ -171,151 +147,20 @@ const handleImageClick = (image, index) => {
 
 // 处理确认按钮点击
 const handleConfirm = () => {
-  emit('confirm')
+  if (!props.confirmLoading) emit('confirm')
 }
 </script>
 
 <style lang="scss" scoped>
-:deep(.modern-dialog) {
-  .el-dialog {
-    border-radius: 24px;
-    overflow: hidden;
-
-    .el-dialog__header {
-      padding: 0;
-      margin: 0;
-    }
-
-    .el-dialog__body {
-      padding: 0;
-    }
-
-    .el-dialog__footer {
-      padding: 20px 32px;
-      border-top: 1px solid #f0f0f0;
-      display: flex;
-      justify-content: flex-end;
-      gap: 12px;
-
-      // 确认按钮样式（与关闭按钮一致）
-      .el-button--primary {
-        background-color: #1d1d1f;
-        border-color: #1d1d1f;
-        color: #fff;
-        border-radius: 20px;
-        padding: 8px 20px;
-        font-weight: 500;
-        transition: all 0.2s ease;
-
-        &:hover {
-          background-color: #424245;
-          border-color: #424245;
-          transform: scale(1.02);
-        }
-
-        &:active {
-          transform: scale(0.98);
-        }
-
-        &.is-loading {
-          background-color: #1d1d1f;
-          border-color: #1d1d1f;
-        }
-      }
-
-      // 取消按钮样式
-      .el-button:not(.el-button--primary) {
-        background-color: transparent;
-        border-color: #d2d2d7;
-        color: #1d1d1f;
-        border-radius: 20px;
-        padding: 8px 20px;
-        transition: all 0.2s ease;
-
-        &:hover {
-          background-color: #f5f5f7;
-          border-color: #86868b;
-        }
-      }
-    }
-  }
-
-  .footer-default {
-    display: flex;
-    justify-content: flex-end;
-  }
+.header-subtitle {
+  font-size: 14px;
+  color: #68686d;
+  margin-bottom: 6px;
 }
-
-.modern-dialog-header {
-  position: relative;
-  padding: 10px;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-
-  .header-content {
-    flex: 1;
-
-    .header-subtitle {
-      font-size: 14px;
-      color: #86868b;
-      margin-bottom: 8px;
-      line-height: 1.4;
-    }
-
-    .header-title {
-      font-size: 22px;
-      font-weight: 600;
-      color: #1d1d1f;
-      line-height: 1.2;
-    }
-  }
-
-  .close-button {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    width: 37px;
-    height: 37px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background-color: var(--el-fill-color-light, #101010);
-    border: none;
-    border-radius: 50%;
-    cursor: pointer;
-    color: var(--el-text-color-regular, #27282b);
-    transition: all 0.2s ease;
-    flex-shrink: 0;
-
-    &:hover {
-      background-color: var(--el-fill-color, #f0f2f5);
-      color: var(--el-text-color-primary, #303133);
-      transform: scale(1.08);
-    }
-
-    &:active {
-      transform: scale(0.95);
-    }
-
-    svg {
-      width: 27px;
-      height: 27px;
-    }
-  }
-}
-
 .modern-dialog-body {
-  padding: 0 32px 32px;
-
   .content-card {
-    background-color: #fff;
-    border-radius: 16px;
-    padding: 24px;
-    margin-bottom: 24px;
-    border: 1px solid #f0f0f0;
+    min-width: 0;
   }
-
   .images-section {
     display: flex;
     gap: 16px;

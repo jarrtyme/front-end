@@ -49,6 +49,7 @@
           />
         </svg>
       </div>
+      <div v-else-if="title && richHtml" class="static-title" v-html="richHtml"></div>
       <div v-else-if="title" class="static-title">{{ title }}</div>
       <!-- 右上角播放控件 -->
       <div class="video-controls" v-if="showControls" :class="{ 'is-visible': showControls }">
@@ -108,6 +109,7 @@ const props = defineProps({
     default: true
   },
   // 镂空文字内容
+  richHtml: String,
   text: {
     type: String,
     default: ''

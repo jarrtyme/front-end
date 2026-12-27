@@ -1,11 +1,10 @@
 <template>
-  <div class="desc-card">
+  <div :class="grid ? 'desc-card' : 'bigner-wrapper'">
     <div
       v-for="(item, index) in items"
       :key="item.id || item.url || index"
-      class="default-item"
-      :class="{ clickable: isClickable(item) }"
-      @click="handleItemClick(item)"
+      :class="[grid ? 'default-item' : 'bigner-item', { clickable: isClickable(item) }]"
+      v-bind="linkAttributes(item)"
     >
       <MediaItem
         :item="item"
@@ -21,11 +20,11 @@
 </template>
 
 <script setup>
-import { useRouter } from 'vue-router'
 import MediaItem from '@/components/MediaItem.vue'
-import { handleItemClick as handleItemClickUtil } from '@/utils/linkHandler'
+import { useMediaLink } from '@/composables/useMediaLink'
 
 const props = defineProps({
+  grid: Boolean,
   items: {
     type: Array,
     default: () => []
@@ -37,17 +36,7 @@ const props = defineProps({
   }
 })
 
-const router = useRouter()
-
-// 判断是否可点击
-const isClickable = item => {
-  return !!(item?.link || props.link)
-}
-
-// 处理点击事件
-const handleItemClick = item => {
-  handleItemClickUtil(item, props.link, router)
-}
+const { isClickable, linkAttributes } = useMediaLink(props)
 </script>
 
 <style lang="scss" scoped>
@@ -62,7 +51,17 @@ const handleItemClick = item => {
   margin: var(--mgm-gap) auto;
 }
 
-.default-item {
+
+.bigner-wrapper {
+  margin: var(--mgm-gap) auto;
+}
+.bigner-item {
+  margin-bottom: var(--gutter-width);
+}
+
+.default-item,
+.bigner-item {
+
   height: var(--content-height);
   width: 100%;
   overflow: hidden;

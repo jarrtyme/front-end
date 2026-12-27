@@ -43,3 +43,150 @@
   --el-dialog-box-shadow:
     0 25px 80px rgba(0, 0, 0, 0.35), 0 10px 30px rgba(0, 0, 0, 0.2), 0 0 0 1px rgba(0, 0, 0, 0.08) !important;
 }
+
+// 保留原有滚动行为，统一隐藏浏览器和组件库绘制的滚动条。
+*, *::before, *::after {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.el-scrollbar__bar,
+.el-table__scrollbar {
+  display: none !important;
+}
+
+// 下拉箭头统一留白，原生选择框保留系统选项列表和键盘操作。
+:root {
+  --select-arrow-inset: 14px;
+  --select-arrow-color: #626269;
+}
+
+select:not([multiple]):not([size]),
+select[size='1'] {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  padding-inline: 16px calc(var(--select-arrow-inset) + 25px);
+  text-overflow: ellipsis;
+  background-image:
+    linear-gradient(45deg, transparent 42%, var(--select-arrow-color) 43% 57%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, var(--select-arrow-color) 43% 57%, transparent 58%);
+  background-position:
+    right calc(var(--select-arrow-inset) + 6px) center,
+    right var(--select-arrow-inset) center;
+  background-size: 7px 7px;
+  background-repeat: no-repeat;
+}
+
+select:focus-visible {
+  outline: 2px solid #0071e3;
+  outline-offset: 2px;
+}
+
+select:disabled { cursor: not-allowed; }
+
+.el-select .el-select__wrapper {
+  padding-inline-end: var(--select-arrow-inset);
+  gap: 10px;
+}
+
+.el-select .el-select__suffix {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+}
+
+.el-select .el-select__caret {
+  color: var(--select-arrow-color);
+  font-size: 16px;
+}
+
+.el-select .is-disabled .el-select__caret { color: #a1a1a7; }
+
+.el-dropdown-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.el-dropdown-link .el-icon { font-size: 14px; }
+
+@media (forced-colors: active) {
+  select:not([multiple]):not([size]), select[size='1'] {
+    appearance: auto;
+    background-image: none;
+  }
+}
+
+:root {
+  --brand-text-gradient: linear-gradient(105deg, #1245ae, #8146bc 55%, #ba315d);
+}
+
+[data-text-gradient],
+.gradient-panel strong {
+  background-image: var(--brand-text-gradient);
+  background-clip: text;
+  color: transparent;
+}
+
+.gradient-panel {
+  display: grid;
+  gap: 12px;
+  width: min(240px, 65vw);
+  padding: 12px;
+  color: #1d1d1f;
+  font-size: 14px;
+
+  strong {
+    font-size: 24px;
+    text-align: center;
+  }
+
+  .gradient-colors,
+  .gradient-actions {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  label {
+    cursor: pointer;
+  }
+
+  input[type="color"] {
+    display: block;
+    width: 100%;
+    height: 34px;
+    border: none;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  input[type="range"] {
+    display: block;
+    width: 100%;
+  }
+
+  button {
+    padding: 8px 14px;
+    border: 0;
+    border-radius: 18px;
+    background: #f5f5f7;
+    cursor: pointer;
+  }
+
+  button:last-child {
+    background: #0071e3;
+    color: white;
+  }
+}

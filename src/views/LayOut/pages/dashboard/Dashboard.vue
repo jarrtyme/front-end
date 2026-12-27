@@ -1,122 +1,51 @@
 <template>
   <div class="dashboard-page">
-    <el-card class="page-header">
-      <h2>仪表盘</h2>
-      <p>欢迎来到后台管理系统</p>
-    </el-card>
+    <header class="page-header">
+      <h2>平台概览</h2>
+      <el-button type="primary" :loading="loading" @click="loadStats">刷新</el-button>
+    </header>
 
-    <el-row :gutter="20" class="stats-row">
-      <el-col :xs="24" :sm="12" :md="6">
+    <el-row :gutter="16" class="stats-row">
+      <el-col v-for="stat in stats" :key="stat.label" :xs="12" :md="6">
         <el-card class="stat-card">
           <div class="stat-content">
-            <div class="stat-icon user-icon">
-              <el-icon><User /></el-icon>
+            <div class="stat-icon" :class="stat.color">
+              <el-icon><component :is="stat.icon" /></el-icon>
             </div>
             <div class="stat-info">
-              <div class="stat-value">{{ formatNumber(stats.userCount) }}</div>
-              <div class="stat-label">用户总数</div>
-            </div>
-          </div>
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :sm="12" :md="6">
-        <el-card class="stat-card">
-          <div class="stat-content">
-            <div class="stat-icon clothing-icon">
-              <el-icon><Box /></el-icon>
-            </div>
-            <div class="stat-info">
-              <div class="stat-value">{{ formatNumber(stats.clothingCount) }}</div>
-              <div class="stat-label">服装数量</div>
-            </div>
-          </div>
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :sm="12" :md="6">
-        <el-card class="stat-card">
-          <div class="stat-content">
-            <div class="stat-icon upload-icon">
-              <el-icon><Upload /></el-icon>
-            </div>
-            <div class="stat-info">
-              <div class="stat-value">{{ formatNumber(stats.uploadCount) }}</div>
-              <div class="stat-label">已上传文件</div>
-            </div>
-          </div>
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :sm="12" :md="6">
-        <el-card class="stat-card">
-          <div class="stat-content">
-            <div class="stat-icon order-icon">
-              <el-icon><ShoppingCart /></el-icon>
-            </div>
-            <div class="stat-info">
-              <div class="stat-value">{{ formatNumber(stats.orderCount) }}</div>
-              <div class="stat-label">订单数量</div>
+              <div class="stat-value">{{ stat.value ?? '—' }}</div>
+              <div class="stat-label">{{ stat.label }}</div>
             </div>
           </div>
         </el-card>
       </el-col>
     </el-row>
 
-    <el-row :gutter="20" class="content-row">
+    <el-alert v-if="failed.length" type="warning" :closable="false"
+      :title="failed.join('、') + '加载失败，请刷新重试'" />
+
+    <el-row :gutter="16" class="content-row">
       <el-col :xs="24" :md="12">
         <el-card>
-          <template #header>
-            <div class="card-header">
-              <span>最近活动</span>
-            </div>
-          </template>
-          <el-timeline>
-            <el-timeline-item timestamp="2024-01-15 10:30" placement="top">
-              <el-card>
-                <h4>新用户注册</h4>
-                <p>用户 "张三" 注册了账号</p>
-              </el-card>
-            </el-timeline-item>
-            <el-timeline-item timestamp="2024-01-15 09:20" placement="top">
-              <el-card>
-                <h4>服装更新</h4>
-                <p>更新了 5 件服装信息</p>
-              </el-card>
-            </el-timeline-item>
-            <el-timeline-item timestamp="2024-01-15 08:15" placement="top">
-              <el-card>
-                <h4>文件上传</h4>
-                <p>上传了 3 个新文件</p>
-              </el-card>
+          <template #header><div class="card-header">最近活动</div></template>
+          <el-timeline v-if="activities.length">
+            <el-timeline-item v-for="event in activities" :key="event.id"
+              :timestamp="event.time.toLocaleString('zh-CN')" placement="top">
+              <h4>{{ event.title }}</h4>
+              <p>{{ event.name }}</p>
             </el-timeline-item>
           </el-timeline>
+          <el-empty v-else-if="!loading && !failed.length" description="暂无活动" />
+          <el-skeleton v-else-if="loading" :rows="3" animated />
         </el-card>
       </el-col>
       <el-col :xs="24" :md="12">
         <el-card>
-          <template #header>
-            <div class="card-header">
-              <span>快捷操作</span>
-            </div>
-          </template>
+          <template #header><div class="card-header">快捷操作</div></template>
           <div class="quick-actions">
-            <el-button type="primary" @click="goToUsers">
-              <el-icon><User /></el-icon>
-              用户管理
-            </el-button>
-            <el-button type="success" @click="goToClothing">
-              <el-icon><Box /></el-icon>
-              服装管理
-            </el-button>
-            <el-button type="warning" @click="goToUpload">
-              <el-icon><Upload /></el-icon>
-              文件上传
-            </el-button>
-            <el-button type="danger" @click="goToMedia">
-              <el-icon><Picture /></el-icon>
-              媒体库管理
-            </el-button>
-            <el-button type="info" @click="goToSettings">
-              <el-icon><Setting /></el-icon>
-              系统设置
+            <el-button v-for="action in actions" :key="action.route"
+              :icon="action.icon" @click="router.push({ name: action.route })">
+              {{ action.label }}
             </el-button>
           </div>
         </el-card>
@@ -126,126 +55,133 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { User, Box, Upload, ShoppingCart, Setting, Picture } from '@element-plus/icons-vue'
+import { User, Box, Upload, Setting, Files } from '@element-plus/icons-vue'
 import { getUserList } from '@/api/user'
-import { findClothing, getClothingStats } from '@/api/clothing'
+import { findClothing } from '@/api/clothing'
 import { getFileList } from '@/api/upload'
+import { useUserStore } from '@/stores/user'
 
-defineOptions({
-  name: 'Dashboard'
-})
+defineOptions({ name: 'Dashboard' })
 
 const router = useRouter()
+const user = useUserStore()
+const loading = ref(false)
+const failed = ref([])
+const users = ref()
+const clothing = ref()
+const files = ref()
+const formatNumber = value => value?.toLocaleString('zh-CN')
 
-// 统计数据
-const stats = ref({
-  userCount: 0,
-  clothingCount: 0,
-  uploadCount: 0,
-  orderCount: 0
+function formatSize(bytes) {
+  if (!Number.isFinite(bytes)) return
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  let index = 0
+  while (bytes >= 1024 && index < units.length - 1) {
+    bytes /= 1024
+    index++
+  }
+  return bytes.toLocaleString('zh-CN', { maximumFractionDigits: 2 }) + ' ' + units[index]
+}
+
+const stats = computed(() => [
+  { label: '用户总数', icon: User, color: 'user-icon', value: formatNumber(users.value?.total) },
+  { label: '服装款数', icon: Box, color: 'clothing-icon', value: formatNumber(clothing.value?.pagination?.total) },
+  { label: '我的文件', icon: Upload, color: 'upload-icon', value: formatNumber(files.value?.total) },
+  { label: '我的文件总大小', icon: Files, color: 'size-icon', value: formatSize(files.value?.totalSize) }
+])
+
+const actions = computed(() => [
+  { label: '用户管理', icon: User, route: 'AdminUsers', permission: 'users' },
+  { label: '服装管理', icon: Box, route: 'AdminClothing', permission: 'clothing' },
+  { label: '我的素材', icon: Upload, route: 'AdminUpload' },
+  { label: '站点设置', icon: Setting, route: 'AdminSettings' }
+].filter(action => !action.permission || user.hasMenuPermission(action.permission)))
+
+const activities = computed(() => {
+  const events = [
+    ...(users.value?.users || []).map(item => ({
+      id: 'user-' + item._id, title: '新用户注册', name: item.username, time: new Date(item.createdAt)
+    })),
+    ...(clothing.value?.list || []).map(item => ({
+      id: 'clothing-' + item._id, title: '服装入库', name: item.itemNumber, time: new Date(item.createdAt)
+    })),
+    ...(files.value?.list || []).map(item => ({
+      id: 'file-' + item.path, title: '我的文件上传', name: item.filename, time: new Date(item.uploadTime)
+    }))
+  ]
+  return events.filter(event => Number.isFinite(event.time.getTime()))
+    .sort((a, b) => b.time - a.time)
+    .slice(0, 6)
 })
 
-const loading = ref(false)
-
-// 加载统计数据
-const loadStats = async () => {
+async function loadStats() {
+  if (loading.value) return
   loading.value = true
+  failed.value = []
+  const sources = [
+    { label: '用户', request: getUserList, target: users },
+    { label: '服装', request: findClothing, target: clothing },
+    { label: '文件', request: getFileList, target: files }
+  ]
   try {
-    // 并行请求所有统计数据
-    const [userRes, clothingRes, imageRes, statsRes] = await Promise.allSettled([
-      getUserList({ page: 1, limit: 1 }),
-      findClothing({ page: 1, limit: 1 }),
-      getFileList({ limit: 1 }),
-      getClothingStats()
-    ])
-
-    // 用户总数
-    if (userRes.status === 'fulfilled' && userRes.value.code === 200) {
-      stats.value.userCount = userRes.value.data.total
-    }
-
-    // 服装数量
-    if (clothingRes.status === 'fulfilled' && clothingRes.value.code === 200) {
-      stats.value.clothingCount = clothingRes.value.data.pagination.total
-    }
-
-    // 上传文件数量
-    if (imageRes.status === 'fulfilled' && imageRes.value.code === 200) {
-      stats.value.uploadCount = imageRes.value.data.total
-    }
-
-    // 订单数量（暂时使用服装统计）
-    if (statsRes.status === 'fulfilled' && statsRes.value.code === 200) {
-      stats.value.orderCount = statsRes.value.data?.totalItems || 0
-    }
-  } catch (error) {
-    console.error('加载统计数据失败:', error)
+    await Promise.all(sources.map(async ({ label, request, target }) => {
+      try {
+        const response = await request({ page: 1, limit: 6 })
+        if (response.code !== 200 || !response.data) throw new Error(label)
+        target.value = response.data
+      } catch {
+        target.value = undefined
+        failed.value.push(label)
+      }
+    }))
   } finally {
     loading.value = false
   }
 }
 
-// 格式化数字
-const formatNumber = num => {
-  return num.toLocaleString('zh-CN')
-}
-
-// 初始化加载
-onMounted(() => {
-  loadStats()
-})
-
-const goToUsers = () => {
-  router.push('/admin/users')
-}
-
-const goToClothing = () => {
-  router.push('/admin/clothing')
-}
-
-const goToUpload = () => {
-  router.push('/admin/upload')
-}
-
-const goToMedia = () => {
-  router.push('/admin/upload')
-}
-
-const goToSettings = () => {
-  router.push('/admin/settings')
-}
+onMounted(loadStats)
 </script>
 
 <style lang="scss" scoped>
 .dashboard-page {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 60px 22px;
+  padding: 32px 16px;
 
   .page-header {
-    margin-bottom: 60px;
-    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
 
     h2 {
-      margin: 0 0 12px 0;
-      font-size: 48px;
-      font-weight: 600;
-      color: #1d1d1f;
+      margin: 0;
+      font-size: clamp(26px, 4vw, 40px);
       letter-spacing: -0.5px;
     }
+  }
 
-    p {
-      margin: 0;
-      color: #86868b;
-      font-size: 21px;
-      font-weight: 400;
+  .el-row {
+    row-gap: 16px;
+  }
+
+  .el-alert {
+    margin-bottom: 16px;
+  }
+
+  .el-timeline {
+    padding-left: 6px;
+    overflow-wrap: anywhere;
+
+    h4, p {
+      margin: 0 0 4px;
     }
   }
 
   .stats-row {
-    margin-bottom: 60px;
+    margin-bottom: 24px;
 
     .stat-card {
       background: transparent;
@@ -261,7 +197,7 @@ const goToSettings = () => {
         flex-direction: column;
         align-items: center;
         text-align: center;
-        padding: 30px 20px;
+        padding: 20px 6px;
         background: rgba(255, 255, 255, 0.8);
         backdrop-filter: saturate(180%) blur(20px);
         border-radius: 18px;
@@ -298,16 +234,18 @@ const goToSettings = () => {
             background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
           }
 
-          &.order-icon {
+          &.size-icon {
             background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
           }
         }
 
         .stat-info {
           flex: 1;
+          overflow-wrap: anywhere;
+          max-width: 100%;
 
           .stat-value {
-            font-size: 40px;
+            font-size: clamp(20px, 3vw, 32px);
             font-weight: 600;
             color: #1d1d1f;
             margin-bottom: 8px;
@@ -315,7 +253,7 @@ const goToSettings = () => {
           }
 
           .stat-label {
-            font-size: 17px;
+            font-size: 14px;
             color: #86868b;
             font-weight: 400;
           }
@@ -356,10 +294,11 @@ const goToSettings = () => {
 
       .el-button {
         flex: 1;
-        min-width: 140px;
+        min-width: 110px;
+        margin: 0;
         height: 44px;
         border-radius: 12px;
-        font-size: 17px;
+        font-size: 14px;
         font-weight: 400;
         border: 0.5px solid rgba(0, 0, 0, 0.1);
         transition: all 0.3s ease;

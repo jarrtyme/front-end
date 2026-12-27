@@ -1,6 +1,6 @@
 <template>
   <div>
-    <el-table
+    <AdminTable
       :data="fileList"
       style="width: 100%"
       v-loading="loading"
@@ -49,6 +49,7 @@
           </el-button>
         </template>
       </el-table-column>
+      <el-table-column prop="name" label="文件名" min-width="180" show-overflow-tooltip />
       <el-table-column prop="size" label="文件大小" width="120">
         <template #default="{ row }">
           {{ formatFileSize(row.size) }}
@@ -72,18 +73,14 @@
               {{ desc.text }}
             </el-tag>
             <el-button
-              v-if="row.isAddedToLibrary && row.mediaId"
               type="primary"
               link
               :icon="Plus"
               @click="handleOpenDescriptionDialog(row)"
               style="margin-left: 4px"
             >
-              {{ getMediaDescriptions(row).length > 0 ? '管理描述' : '添加描述' }}
+              编辑描述
             </el-button>
-            <span v-else-if="!row.isAddedToLibrary" style="color: #909399; font-size: 12px">
-              请先添加到媒体库
-            </span>
           </div>
         </template>
       </el-table-column>
@@ -104,28 +101,17 @@
           >
             编辑
           </el-button>
-          <el-button
-            v-if="!row.isAddedToLibrary"
-            type="success"
-            link
-            size="small"
-            @click="handleAddToMediaLibrary(row)"
-          >
-            添加到媒体库
-          </el-button>
           <el-button type="danger" link size="small" @click="handleDelete(row)"> 删除 </el-button>
         </template>
       </el-table-column>
-    </el-table>
+    </AdminTable>
 
     <!-- 分页器 -->
     <div class="pagination-container">
-      <el-pagination
+      <AdminPagination
         :current-page="pagination.page"
         :page-size="pagination.limit"
-        :page-sizes="getPageSizeOptions('standard')"
         :total="pagination.total"
-        layout="total, sizes, prev, pager, next, jumper"
         @current-change="handlePageChange"
         @size-change="handleSizeChange"
       />
@@ -134,6 +120,8 @@
 </template>
 
 <script setup>
+import AdminPagination from '@/components/AdminPagination.vue'
+import AdminTable from '@/components/AdminTable.vue'
 import { Download, VideoPlay, Plus, Edit } from '@element-plus/icons-vue'
 import {
   isImageFile,
@@ -142,7 +130,6 @@ import {
   getFileTypeTag,
   getFileTypeName
 } from '@/config/fileType'
-import { getPageSizeOptions } from '@/config/pagination'
 
 defineProps({
   fileList: {
@@ -165,7 +152,6 @@ const emit = defineEmits([
   'size-change',
   'video-preview',
   'download',
-  'add-to-media-library',
   'delete',
   'open-description-dialog',
   'edit-markdown'
@@ -240,10 +226,6 @@ const handleVideoHover = (event, isEnter) => {
 
 const handleDownload = row => {
   emit('download', row)
-}
-
-const handleAddToMediaLibrary = row => {
-  emit('add-to-media-library', row)
 }
 
 const handleDelete = row => {

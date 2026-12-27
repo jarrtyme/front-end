@@ -3,6 +3,7 @@
     v-model="visible"
     title="头像裁剪"
     width="600px"
+    :confirm-loading="cropping"
     :close-on-click-modal="false"
     @close="handleClose"
   >
@@ -10,7 +11,7 @@
       <vue-picture-cropper
         :boxStyle="{
           width: '100%',
-          height: '400px',
+          height: 'min(400px, 48dvh)',
           backgroundColor: '#f8f8f8',
           margin: 'auto'
         }"
@@ -29,7 +30,7 @@
       </div>
     </div>
     <template #footer>
-      <el-button @click="handleClose">取消</el-button>
+      <el-button :disabled="cropping" @click="handleClose">取消</el-button>
       <el-button type="primary" :loading="cropping" @click="handleCrop">确定</el-button>
     </template>
   </ModernDialog>
@@ -210,6 +211,8 @@ const handleClose = () => {
     gap: 10px;
     margin-top: 20px;
     flex-wrap: wrap;
+    :deep(.el-button-group) { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+    :deep(.el-button-group .el-button) { margin: 0; border: none; border-radius: 22px; background: #f5f5f7; }
   }
 }
 </style>

@@ -43,6 +43,7 @@
         >{{ entry.label }}
       </router-link>
     </nav>
+    <SiteManager />
     <section class="pages">
       <header>
         <h2>我的页面</h2>
@@ -66,6 +67,7 @@
 </template>
 
 <script setup>
+import SiteManager from './SiteManager.vue'
 import { createPage } from '@/api/page'
 import { getPageUrl } from '@/utils/pageUtils'
 import { post } from '@/utils/request'
@@ -78,7 +80,6 @@ const home = ref()
 const entries = ref([
   { label: '页面', path: 'pages' },
   { label: '内容', path: 'content' },
-  { label: '组件', path: 'page-components' },
   { label: '素材', path: 'upload' }
 ])
 const edit = page => router.push({ name: 'PageStudio', params: { id: page._id } })
@@ -160,6 +161,7 @@ header,
   gap: 14px;
 }
 .actions {
+  flex-wrap: wrap;
   justify-content: center;
   gap: 22px;
   margin: 22px 0 30px;
@@ -324,6 +326,14 @@ h2 {
   padding: 9px 14px;
   border-radius: 24px;
   font-weight: 500;
+}
+@media (max-width: 480px) {
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .row div { grid-column: 1 / -1; }
+  nav strong { font-size: 21px; overflow-wrap: anywhere; }
 }
 @media (max-width: 359px) {
   .row {

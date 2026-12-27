@@ -64,15 +64,6 @@ const layoutRoutes = [
         }
       },
       {
-        path: 'page-components',
-        name: 'AdminPageComponents',
-        component: () => import('@/views/LayOut/pages/management/PageComponentManagement.vue'),
-        meta: {
-          title: '组件库',
-          requiresAuth: true
-        }
-      },
-      {
         path: 'pages',
         name: 'AdminPages',
         component: () => import('@/views/LayOut/pages/management/PageManagement.vue'),

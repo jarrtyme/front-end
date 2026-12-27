@@ -31,11 +31,11 @@
         </el-button-group>
       </div>
       <div class="toolbar-right">
-        <el-button size="small" @click="handleSave" :loading="saving" :disabled="!hasChanges">
+        <el-button type="primary" size="small" @click="handleSave" :loading="saving" :disabled="!hasChanges">
           <el-icon><Check /></el-icon>
           保存
         </el-button>
-        <el-button size="small" @click="handleCancel" :disabled="!hasChanges">
+        <el-button size="small" @click="handleCancel" :disabled="saving">
           <el-icon><Close /></el-icon>
           取消
         </el-button>
@@ -302,6 +302,7 @@ onMounted(() => {
 // 暴露方法
 defineExpose({
   reload: loadMarkdown,
+  saving,
   save: handleSave,
   cancel: handleCancel,
   content: markdownContent,
@@ -323,7 +324,9 @@ defineExpose({
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 12px 16px;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 0;
     background-color: rgba(255, 255, 255, 0.05);
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 
@@ -339,9 +342,7 @@ defineExpose({
     display: flex;
     overflow: hidden;
 
-    &.has-toolbar {
-      height: calc(100% - 49px);
-    }
+    min-height: 0;
 
     .editor-panel,
     .preview-panel {
@@ -532,23 +533,11 @@ defineExpose({
   }
 }
 
-// 滚动条样式
-.markdown-editor-container ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-.markdown-editor-container ::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 4px;
-}
-
-.markdown-editor-container ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 4px;
-
-  &:hover {
-    background: rgba(255, 255, 255, 0.3);
+@media (max-width: 640px) {
+  .markdown-editor-container .editor-content {
+    flex-direction: column;
+    .editor-panel, .preview-panel { padding: 8px 0; min-height: 0; }
+    .markdown-textarea { font-size: 16px; padding: 12px; }
   }
 }
 </style>

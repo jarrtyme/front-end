@@ -6,7 +6,7 @@
       class="apple-header"
       :class="{ 'header-scrolled': isScrolled }"
     >
-      <nav class="nav-container">
+      <nav class="nav-container" aria-label="管理台导航" @keydown.esc="dismissMenu">
         <button
           class="mobile-nav"
           @click="toggleDropdown('navigation')"
@@ -21,7 +21,9 @@
             class="nav-item"
             :class="{ active: activeMenu === menu.key }"
           >
-            <span class="nav-link" @click="handleMenuClick(menu)">{{ menu.label }}</span>
+            <button class="nav-link" :aria-expanded="menu.children ? activeDropdown === menu.key : undefined"
+              :aria-current="route.path === menu.path ? 'page' : undefined"
+              @click="handleMenuClick(menu)">{{ menu.label }}</button>
 
             <!-- 下拉菜单 -->
             <div
@@ -31,20 +33,18 @@
               @click.stop
             >
               <div class="dropdown-content">
-                <div
+                <button
                   v-for="child in menu.children"
                   :key="child.key"
                   class="dropdown-item"
                   :class="{ active: route.path === child.path }"
                   @click="handleSubMenuClick(child)"
                 >
-                  <div class="dropdown-item-content">
-                    <div class="dropdown-item-title">{{ child.label }}</div>
-                    <div v-if="child.description" class="dropdown-item-desc">
-                      {{ child.description }}
-                    </div>
-                  </div>
-                </div>
+                  <span class="dropdown-item-content">
+                    <span class="dropdown-item-title">{{ child.label }}</span>
+                    <span v-if="child.description" class="dropdown-item-desc">{{ child.description }}</span>
+                  </span>
+                </button>
               </div>
             </div>
           </li>
@@ -53,30 +53,30 @@
         <!-- 右侧用户信息 -->
         <div class="nav-right">
           <div class="user-menu">
-            <div class="user-avatar" @click.stop="toggleUserMenu">
+            <button class="user-avatar" aria-label="账户菜单" :aria-expanded="showUserDropdown" @click.stop="toggleUserMenu">
               <el-avatar :size="28" :src="userStore.userInfo?.avatar">
                 {{ userStore.userName?.charAt(0) || 'U' }}
               </el-avatar>
-            </div>
+            </button>
             <div class="user-dropdown" :class="{ show: showUserDropdown }" @click.stop>
               <div class="user-info">
                 <div class="user-name">{{ userStore.userName || '用户' }}</div>
                 <div class="user-email">{{ userStore.userInfo?.email || '' }}</div>
               </div>
               <div class="user-dropdown-divider"></div>
-              <div class="user-dropdown-item" @click="handleProfile">
+              <button class="user-dropdown-item" @click="handleProfile">
                 <el-icon><User /></el-icon>
                 <span>个人中心</span>
-              </div>
-              <div class="user-dropdown-item" @click="handleSettings">
+              </button>
+              <button class="user-dropdown-item" @click="handleSettings">
                 <el-icon><Setting /></el-icon>
                 <span>设置</span>
-              </div>
+              </button>
               <div class="user-dropdown-divider"></div>
-              <div class="user-dropdown-item logout" @click="handleLogout">
+              <button class="user-dropdown-item logout" @click="handleLogout">
                 <el-icon><SwitchButton /></el-icon>
                 <span>退出登录</span>
-              </div>
+              </button>
             </div>
           </div>
         </div>
@@ -124,7 +124,6 @@ const menuItems = computed(() => {
     { key: 'dashboard', label: '我的站点', path: '/admin/dashboard' },
     { key: 'pages', label: '我的页面', path: '/admin/pages' },
     { key: 'content', label: '我的内容', path: '/admin/content' },
-    { key: 'page-components', label: '组件库', path: '/admin/page-components' },
     { key: 'upload', label: '我的素材', path: '/admin/upload' },
     { key: 'settings', label: '站点设置', path: '/admin/settings' }
   ]
@@ -162,6 +161,11 @@ const toggleDropdown = key => {
 const closeAllDropdowns = () => {
   activeDropdown.value = ''
   showUserDropdown.value = false
+}
+
+function dismissMenu(event) {
+  event.currentTarget.querySelector('button[aria-expanded="true"]')?.focus()
+  closeAllDropdowns()
 }
 
 // 处理菜单点击
@@ -349,6 +353,8 @@ onMounted(() => {
 }
 
 .dropdown-item {
+  text-align: left;
+  min-height: 44px;
   padding: 5px;
   cursor: pointer;
   transition: background-color 0.2s;
@@ -357,9 +363,7 @@ onMounted(() => {
     background-color: rgba(0, 0, 0, 0.05);
   }
 
-  &.active {
-    // background-color: rgba(0, 0, 0, 0.05);
-  }
+  &.active { color: #0066cc; }
 }
 
 .dropdown-item-content {
@@ -388,6 +392,11 @@ onMounted(() => {
 }
 
 .user-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
   cursor: pointer;
   transition: opacity 0.3s;
 
@@ -424,6 +433,7 @@ onMounted(() => {
 }
 
 .user-info {
+  overflow-wrap: anywhere;
   padding: 12px 16px;
 
   .user-name {
@@ -446,6 +456,7 @@ onMounted(() => {
 }
 
 .user-dropdown-item {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -526,8 +537,11 @@ onMounted(() => {
     min-height: 44px;
   }
   .mobile-nav .el-icon {
-    font-size: 13px;
+    font-size: 14px;
+    flex-shrink: 0;
+    transition: transform .2s ease;
   }
+  .mobile-nav[aria-expanded="true"] .el-icon { transform: rotate(180deg); }
   .nav-menu {
     display: none;
     position: absolute;
@@ -565,6 +579,8 @@ onMounted(() => {
     padding: 0;
   }
   .dropdown-item {
+    display: block;
+    width: 100%;
     padding: 8px 0;
   }
   .dropdown-item-desc {
@@ -572,6 +588,84 @@ onMounted(() => {
   }
   .dropdown-item-title {
     font-size: 18px;
+  }
+}
+</style>
+
+<style lang="scss">
+@media (max-width: 850px) {
+  .apple-main {
+    .el-card__body,
+    .el-card__header {
+      padding: 14px 12px;
+    }
+
+    .card-header,
+    .card-header > div,
+    .panel-header,
+    .panel-actions,
+    .menu-actions,
+    .action-buttons,
+    .search-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .card-header .el-button,
+    .panel-actions .el-button,
+    .menu-actions .el-button,
+    .action-buttons .el-button {
+      margin: 0;
+    }
+
+    .search-bar > .el-input,
+    .search-bar > .el-select,
+    .filter-group > .el-input,
+    .filter-group > .el-select {
+      width: 100% !important;
+      margin: 0 !important;
+    }
+
+    .filter-group,
+    .filter-group .el-radio-group {
+      min-width: 0;
+      max-width: 100%;
+      flex-basis: 100%;
+    }
+
+    .el-pagination {
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px 4px;
+      white-space: normal;
+    }
+
+    .el-pagination .el-pagination__jump {
+      display: none;
+    }
+
+    .el-pagination .el-pager li,
+    .el-pagination .btn-prev,
+    .el-pagination .btn-next {
+      min-width: 32px;
+      margin: 0;
+    }
+
+    :is(.settings-page, .profile-page) .el-form-item__content:has(> .el-button) {
+      margin-left: 0 !important;
+      gap: 10px;
+
+      > .el-button { margin: 0; }
+    }
+
+    .menu-permission-page .el-row {
+      row-gap: 12px;
+    }
+
+    .menu-permission-page .user-table {
+      max-height: 45dvh;
+    }
   }
 }
 </style>

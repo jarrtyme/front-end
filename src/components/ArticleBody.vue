@@ -6,16 +6,9 @@
   </article>
 </template>
 <script setup>
-import DOMPurify from 'dompurify'
-import { marked } from 'marked'
+import { articleHtml } from './articleHtml'
 const props = defineProps({ article: { type: Object, required: true } })
-const html = computed(() =>
-  DOMPurify.sanitize(marked.parse(props.article.markdown || '', { breaks: true }), {
-    USE_PROFILES: { html: true },
-    FORBID_TAGS: ['style', 'form', 'input', 'button'],
-    FORBID_ATTR: ['style']
-  })
-)
+const html = computed(() => articleHtml(props.article))
 </script>
 <style scoped>
 article {
@@ -41,6 +34,7 @@ h1 {
 article > p {
   color: #6e6e73;
 }
+article :deep(video),
 article :deep(img) {
   max-width: 100%;
   height: auto;

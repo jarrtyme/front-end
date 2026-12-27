@@ -4,30 +4,17 @@
       <template #header>
         <div class="card-header">
           <span>用户管理</span>
-          <el-button type="primary" @click="handleAdd">
-            <el-icon><Plus /></el-icon>
-            添加用户
-          </el-button>
+          <el-button :icon="Refresh" :loading="loading" @click="loadUserList">刷新</el-button>
         </div>
       </template>
 
       <!-- 搜索栏 -->
       <div class="search-bar">
-        <el-input
-          v-model="searchKeyword"
-          placeholder="搜索用户名或邮箱"
-          style="width: 300px"
-          clearable
-          @input="handleSearch"
-        >
-          <template #prefix>
-            <el-icon><Search /></el-icon>
-          </template>
-        </el-input>
+        <AdminSearch v-model="searchKeyword" placeholder="搜索用户名或邮箱" @search="handleSearch" />
       </div>
 
       <!-- 用户表格 -->
-      <el-table :data="userList" style="width: 100%" v-loading="loading">
+      <AdminTable :data="userList" style="width: 100%" v-loading="loading">
         <el-table-column prop="_id" label="ID" width="80">
           <template #default="{ row }">
             {{ row._id || row.id }}
@@ -69,16 +56,14 @@
             <el-button type="danger" link size="small" @click="handleDelete(row)">删除</el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </AdminTable>
 
       <!-- 分页 -->
       <div class="pagination">
-        <el-pagination
+        <AdminPagination
           v-model:current-page="currentPage"
           v-model:page-size="pageSize"
-          :page-sizes="getPageSizeOptions('standard')"
           :total="total"
-          layout="total, sizes, prev, pager, next, jumper"
           @size-change="handleSizeChange"
           @current-change="handlePageChange"
         />
@@ -131,15 +116,18 @@
 </template>
 
 <script setup>
+import { useListLoader } from '@/composables/useListLoader'
+import AdminPagination from '@/components/AdminPagination.vue'
+import AdminTable from '@/components/AdminTable.vue'
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Search } from '@element-plus/icons-vue'
+import { Refresh } from '@element-plus/icons-vue'
 import { getUserList, deleteUser, updateUser } from '@/api/user'
 import ModernDialog from '@/components/ModernDialog.vue'
 import { getRoleTagType, getRoleLabel, isSuperAdmin, ROLES } from '@/config/role'
-import { DEFAULT_PAGE, getDefaultPageSize, getPageSizeOptions } from '@/config/pagination'
-import { debounce } from 'lodash-es'
+import { DEFAULT_PAGE, getDefaultPageSize } from '@/config/pagination'
+import AdminSearch from '@/components/AdminSearch.vue'
 
 defineOptions({
   name: 'Users'
@@ -188,47 +176,24 @@ const editRules = {
 }
 
 // 加载用户列表
-const loadUserList = async () => {
-  loading.value = true
-  try {
-    const params = {
-      page: currentPage.value,
-      limit: pageSize.value
-    }
-
-    // 如果有搜索关键词，添加到查询参数（后端会使用 $or 查询）
-    if (searchKeyword.value) {
-      params.username = searchKeyword.value
-    }
-
-    const response = await getUserList(params)
-    if (response.code === 200 && response.data) {
-      userList.value = response.data.users
-      total.value = response.data.total
-    } else {
-      ElMessage.error(response.message || '获取用户列表失败')
-    }
-  } catch (error) {
-    console.error('加载用户列表失败:', error)
-    ElMessage.error(error.message || '获取用户列表失败')
-  } finally {
-    loading.value = false
-  }
-}
+const loadUserList = useListLoader(loading, () => getUserList({
+  page: currentPage.value,
+  limit: pageSize.value,
+  username: searchKeyword.value.trim() || undefined
+}), data => {
+  userList.value = data.users || []
+  total.value = data.total
+})
 
 // 初始化加载
 onMounted(() => {
   loadUserList()
 })
 
-// 搜索处理（防抖）
-const handleSearch = debounce(() => {
+// 搜索处理
+const handleSearch = () => {
   currentPage.value = DEFAULT_PAGE
   loadUserList()
-}, 500)
-
-const handleAdd = () => {
-  ElMessage.info('添加用户功能开发中...')
 }
 
 const handleEdit = row => {
@@ -292,7 +257,8 @@ const confirmEdit = async () => {
 const handleDelete = async row => {
   try {
     await ElMessageBox.confirm(`确定要删除用户 "${row.username}" 吗？`, '提示', {
-      confirmButtonText: '确定',
+      confirmButtonText: '删除',
+      confirmButtonClass: 'el-button--danger',
       cancelButtonText: '取消',
       type: 'warning'
     })
@@ -301,12 +267,12 @@ const handleDelete = async row => {
     const response = await deleteUser(row._id || row.id)
     if (response.code === 200) {
       ElMessage.success('删除成功')
-      loadUserList()
+      await loadUserList()
     } else {
       ElMessage.error(response.message || '删除失败')
     }
   } catch (error) {
-    if (error !== 'cancel') {
+    if (error !== 'cancel' && error !== 'close') {
       console.error('删除用户失败:', error)
       ElMessage.error(error.message || '删除失败')
     }

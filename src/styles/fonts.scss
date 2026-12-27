@@ -8,49 +8,7 @@
   src:
     url('../assets/fonts/SF-Pro.woff2') format('woff2'),
     url('../assets/fonts/SF-Pro.ttf') format('truetype');
-  font-weight: 400;
+  font-weight: 400 700;
   font-style: normal;
   font-display: swap;
 }
-
-@font-face {
-  font-family: 'SF Pro';
-  src:
-    url('../assets/fonts/SF-Pro.woff2') format('woff2'),
-    url('../assets/fonts/SF-Pro.ttf') format('truetype');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro';
-  src:
-    url('../assets/fonts/SF-Pro.woff2') format('woff2'),
-    url('../assets/fonts/SF-Pro.ttf') format('truetype');
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro';
-  src:
-    url('../assets/fonts/SF-Pro.woff2') format('woff2'),
-    url('../assets/fonts/SF-Pro.ttf') format('truetype');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-// ==================== SF Mono ====================
-// 用于代码和等宽文本
-// 注意：如果项目中有 SF Mono 字体文件，可以取消注释并更新路径
-// 目前使用系统等宽字体作为回退
-// @font-face {
-//   font-family: 'SF Mono';
-//   src: url('../assets/fonts/SF-Mono-Regular.ttf') format('truetype');
-//   font-weight: 400;
-//   font-style: normal;
-//   font-display: swap;
-// }

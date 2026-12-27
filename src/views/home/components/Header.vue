@@ -5,7 +5,10 @@
         <el-icon><ArrowLeft /></el-icon>
       </el-button>
       <div class="header-menu-text">
+        <div v-if="richHtml" v-html="richHtml"></div>
+        <template v-else>
         <h3 v-for="(line, index) in headerLines" :key="index">{{ line }}</h3>
+        </template>
         <!-- <el-link v-if="displayLink" :href="displayLink" target="_blank" class="header-link">
         {{ displayLinkText }}
       </el-link> -->
@@ -41,6 +44,7 @@ const goBack = () => {
 }
 
 const props = defineProps({
+  richHtml: String,
   items: {
     type: Array,
     default: () => []

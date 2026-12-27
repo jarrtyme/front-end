@@ -13,17 +13,7 @@
 
       <!-- 搜索栏 -->
       <div class="search-bar">
-        <el-input
-          v-model="searchKeyword"
-          placeholder="搜索页面名称"
-          style="width: 300px"
-          clearable
-          @input="handleSearch"
-        >
-          <template #prefix>
-            <el-icon><Search /></el-icon>
-          </template>
-        </el-input>
+        <AdminSearch v-model="searchKeyword" placeholder="搜索页面名称" @search="handleSearch" />
         <el-select
           v-model="filterIsPublished"
           placeholder="发布状态"
@@ -47,7 +37,7 @@
       </div>
 
       <!-- 页面表格 -->
-      <el-table
+      <AdminTable
         v-loading="loading"
         :data="pageList"
         stripe
@@ -89,7 +79,7 @@
               link
               size="small"
               @click="$router.push({ name: 'PageStudio', params: { id: row._id } })"
-              >搭建</el-button
+              >编辑</el-button
             >
             <el-button type="success" link size="small" @click="handleViewPage(row)">
               查看
@@ -97,7 +87,6 @@
             <el-button type="info" link size="small" @click="handleCopyLink(row)">
               复制链接
             </el-button>
-            <el-button type="primary" link size="small" @click="handleEdit(row)"> 编辑 </el-button>
             <el-button
               v-if="row.isPublished"
               type="warning"
@@ -110,16 +99,14 @@
             <el-button type="danger" link size="small" @click="handleDelete(row)"> 删除 </el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </AdminTable>
 
       <!-- 分页 -->
-      <div class="pagination" v-if="pageList.length > 0">
-        <el-pagination
+      <div class="pagination" v-if="total > 0">
+        <AdminPagination
           v-model:current-page="currentPage"
           v-model:page-size="pageSize"
-          :page-sizes="getPageSizeOptions('standard')"
           :total="total"
-          layout="total, sizes, prev, pager, next, jumper"
           @size-change="handleSizeChange"
           @current-change="handlePageChange"
         />
@@ -129,7 +116,7 @@
     <!-- 创建/编辑页面对话框 -->
     <ModernDialog
       v-model="editDialogVisible"
-      :title="isEdit ? '编辑页面' : '新增页面'"
+      title="新增页面"
       :close-on-click-modal="false"
       confirm-text="确定"
       :confirm-loading="editLoading"
@@ -160,17 +147,20 @@
 </template>
 
 <script setup>
+import { useListLoader } from '@/composables/useListLoader'
+import AdminPagination from '@/components/AdminPagination.vue'
+import AdminTable from '@/components/AdminTable.vue'
 import { ref, onMounted } from 'vue'
 import { layout } from '@/api/studio'
 import { useRouter } from 'vue-router'
 import { useClipboard } from '@vueuse/core'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Search, Refresh } from '@element-plus/icons-vue'
-import { getPageList, createPage, updatePage, deletePage } from '@/api/page'
+import { Plus, Refresh } from '@element-plus/icons-vue'
+import { getPageList, createPage, deletePage } from '@/api/page'
 import ModernDialog from '@/components/ModernDialog.vue'
 import { getFullPageUrl, isPageAccessible } from '@/utils/pageUtils'
-import { debounce } from 'lodash-es'
-import { DEFAULT_PAGE, getDefaultPageSize, getPageSizeOptions } from '@/config/pagination'
+import AdminSearch from '@/components/AdminSearch.vue'
+import { DEFAULT_PAGE, getDefaultPageSize } from '@/config/pagination'
 
 defineOptions({
   name: 'PageManagement'
@@ -192,7 +182,6 @@ const pageList = ref([])
 const editDialogVisible = ref(false)
 const editLoading = ref(false)
 const editFormRef = ref(null)
-const isEdit = ref(false)
 const editForm = ref({
   _id: '',
   name: '',
@@ -207,50 +196,28 @@ const editRules = {
 }
 
 // 加载页面列表
-const loadPageList = async () => {
-  loading.value = true
-  try {
-    const params = {
-      summary: true,
-      page: currentPage.value,
-      limit: pageSize.value
-    }
-
-    if (searchKeyword.value) {
-      params.name = searchKeyword.value
-    }
-    if (typeof filterIsPublished.value === 'boolean') {
-      params.isPublished = filterIsPublished.value
-    }
-    if (typeof filterIsActive.value === 'boolean') {
-      params.isActive = filterIsActive.value
-    }
-
-    const response = await getPageList(params)
-    if (response.code === 200 && response.data) {
-      pageList.value = response.data.list || []
-      total.value = response.data.total || 0
-    } else {
-      ElMessage.error(response.message || '获取页面列表失败')
-    }
-  } catch (error) {
-    console.error('加载页面列表失败:', error)
-    ElMessage.error(error.message || '获取页面列表失败')
-  } finally {
-    loading.value = false
-  }
-}
+const loadPageList = useListLoader(loading, () => getPageList({
+  summary: true,
+  page: currentPage.value,
+  limit: pageSize.value,
+  name: searchKeyword.value.trim() || undefined,
+  isPublished: typeof filterIsPublished.value === 'boolean' ? filterIsPublished.value : undefined,
+  isActive: typeof filterIsActive.value === 'boolean' ? filterIsActive.value : undefined
+}), data => {
+  pageList.value = data.list || []
+  total.value = data.total
+})
 
 // 初始化加载
 onMounted(() => {
   loadPageList()
 })
 
-// 搜索处理（防抖）
-const handleSearch = debounce(() => {
+// 搜索处理
+const handleSearch = () => {
   currentPage.value = DEFAULT_PAGE
   loadPageList()
-}, 500)
+}
 
 // 筛选处理
 const handleFilterChange = () => {
@@ -260,7 +227,6 @@ const handleFilterChange = () => {
 
 // 创建页面
 const handleCreate = () => {
-  isEdit.value = false
   editForm.value = {
     _id: '',
     name: '',
@@ -271,24 +237,12 @@ const handleCreate = () => {
   editDialogVisible.value = true
 }
 
-// 编辑页面
-const handleEdit = row => {
-  isEdit.value = true
-  editForm.value = {
-    _id: row._id,
-    name: row.name,
-    description: row.description || '',
-    order: row.order || 0,
-    isActive: row.isActive !== false
-  }
-  editDialogVisible.value = true
-}
-
 // 删除页面
 const handleDelete = async row => {
   try {
     await ElMessageBox.confirm(`确定要删除页面 "${row.name}" 吗？`, '提示', {
-      confirmButtonText: '确定',
+      confirmButtonText: '删除',
+      confirmButtonClass: 'el-button--danger',
       cancelButtonText: '取消',
       type: 'warning'
     })
@@ -297,12 +251,12 @@ const handleDelete = async row => {
     const response = await deletePage(row._id || row.id)
     if (response.code === 200) {
       ElMessage.success('删除成功')
-      loadPageList()
+      await loadPageList()
     } else {
       ElMessage.error(response.message || '删除失败')
     }
   } catch (error) {
-    if (error !== 'cancel') {
+    if (error !== 'cancel' && error !== 'close') {
       console.error('删除页面失败:', error)
       ElMessage.error(error.message || '删除失败')
     }
@@ -359,7 +313,7 @@ const handleTogglePublish = async row => {
     ElMessage.success('已下线')
     await loadPageList()
   } catch (error) {
-    if (error !== 'cancel') {
+    if (error !== 'cancel' && error !== 'close') {
       console.error('切换发布状态失败:', error)
       ElMessage.error(error.message || '操作失败')
     }
@@ -384,22 +338,13 @@ const confirmEdit = async () => {
       isActive: editForm.value.isActive
     }
 
-    let response
-    if (isEdit.value) {
-      response = await updatePage(editForm.value._id, submitData)
-    } else {
-      response = await createPage(submitData)
-    }
-
+    const response = await createPage(submitData)
     if (response.code === 200) {
-      ElMessage.success(isEdit.value ? '更新成功' : '创建成功')
-      const created = !isEdit.value
+      ElMessage.success('创建成功')
       editDialogVisible.value = false
-      if (created) return router.push({ name: 'PageStudio', params: { id: response.data._id } })
-      loadPageList()
-    } else {
-      ElMessage.error(response.message || (isEdit.value ? '更新失败' : '创建失败'))
+      return router.push({ name: 'PageStudio', params: { id: response.data._id } })
     }
+    ElMessage.error(response.message || '创建失败')
   } catch (error) {
     if (error !== false) {
       console.error('保存页面失败:', error)

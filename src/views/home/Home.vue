@@ -1,6 +1,6 @@
 <template>
   <div v-loading="loading" class="home-container">
-    <!-- 页面组件显示 -->
+    <SiteNavigation v-if="navigation" :navigation="navigation" />
     <div v-if="componentsList.some(c=>c.instanceId)" class="published-page">
       <DynamicComponentRenderer :components="componentsList"/>
     </div>
@@ -34,6 +34,7 @@
 <script setup name="Home">
 import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import SiteNavigation from './components/SiteNavigation.vue'
 import Header from '@/views/home/components/Header.vue'
 import Footer from '@/views/home/components/Footer.vue'
 import DynamicComponentRenderer from '@/views/home/components/DynamicComponentRenderer.vue'
@@ -48,6 +49,8 @@ const route = useRoute()
 const router = useRouter()
 
 // 存储组件列表
+const navigation = ref(null)
+let requestNumber = 0
 const componentsList = ref([])
 const loading = ref(false)
 
@@ -58,19 +61,26 @@ const { headerComponents, footerComponents, contentComponents } = usePageCompone
 const loadPageComponents = async pageId => {
   if (!pageId) {
     // 缺少页面ID，跳转到404
-    router.push('/404')
+    router.replace('/404')
     return
   }
 
+  const number = ++requestNumber
   loading.value = true
   try {
     const response = await getPublicPageById(
       pageId,
-      route.query.ownerId || (pageId === 'home' ? import.meta.env.VITE_DEFAULT_OWNER_ID : undefined)
+      route.query.ownerId
     )
+    if (number !== requestNumber) return
     if (response && response.code === 200 && response.data) {
       const { site, name } = response.data
-      if (site?.siteName) document.title = name === 'home' ? site.siteName : name + ' · ' + site.siteName
+      navigation.value = response.data.navigation
+      if (navigation.value) {
+        document.title = name === navigation.value.name ? name : name + ' · ' + navigation.value.name
+        window.scrollTo(0, 0)
+      }
+      if (!navigation.value && site?.siteName) document.title = name === 'home' ? site.siteName : name + ' · ' + site.siteName
       componentsList.value = (response.data.componentIds || []).map(component => ({
         ...component,
         _id: component._id?.toString() || component._id,
@@ -90,17 +100,18 @@ const loadPageComponents = async pageId => {
       // 根目录（home）如果未找到，也跳转到404
       console.log(`页面 "${pageId}" 未找到，跳转到404页面`)
       loading.value = false
-      router.push('/404')
+      router.replace('/404')
       return
     }
   } catch (err) {
+    if (number !== requestNumber) return
     // 加载失败，跳转到404页面
     console.log(`加载页面 "${pageId}" 失败，跳转到404页面:`, err)
     loading.value = false
-    router.push('/404')
+    router.replace('/404')
     return
   } finally {
-    loading.value = false
+    if (number === requestNumber) loading.value = false
   }
 }
 
@@ -116,6 +127,7 @@ watch(
 
 <style lang="scss" scoped>
 .published-page {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
   width: 100%;
   overflow-x: clip;
 }

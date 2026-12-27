@@ -14,8 +14,10 @@ export async function loadLibrary(path, params = {}) {
   let page = 1
   for (;;) {
     const { data } = await post(path, { ...params, action: 'list', page, limit: 100 })
-    items.push(...data.list)
-    if (!data.list.length || page >= data.totalPages) return items
+    const records = data.list ?? data.users
+    items.push(...records)
+    const totalPages = data.totalPages ?? data.pages ?? Math.ceil(data.total / 100)
+    if (!records.length || !Number.isFinite(totalPages) || page >= totalPages) return items
     page++
   }
 }

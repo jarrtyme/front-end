@@ -6,7 +6,7 @@ import { post, upload } from '@/utils/request'
  * @param {Object} params - 查询参数
  * @param {number} params.page - 页码（默认1）
  * @param {number} params.limit - 每页数量（默认10，最大100）
- * @param {string} params.fileType - 文件类型筛选（可选：'image', 'video', 'document', 'archive', 'text', 'other'）
+ * @param {string} params.fileType - 文件类型筛选（可选：'image', 'video', 'document', 'archive', 'text', 'other', 'non-media'（图片和视频以外的文件））
  * @param {string} params.description - 描述搜索关键字（支持 | 分隔的多个关键词，如：'关键词1|关键词2'）
  * @returns {Promise}
  */

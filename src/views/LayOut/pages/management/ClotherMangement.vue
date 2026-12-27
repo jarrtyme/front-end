@@ -18,23 +18,13 @@
 
       <!-- 搜索栏 -->
       <div class="search-bar">
-        <el-input
-          v-model="searchKeyword"
-          placeholder="请输入货号进行搜索"
-          clearable
-          @input="handleSearch"
-          style="width: 300px"
-        >
-          <template #prefix>
-            <el-icon><Search /></el-icon>
-          </template>
-        </el-input>
+        <AdminSearch v-model="searchKeyword" placeholder="请输入货号进行搜索" @search="handleSearch" />
       </div>
 
       <!-- 服装表格 -->
-      <el-table
+      <AdminTable
         v-loading="loading"
-        :data="filteredClothingList"
+        :data="clothingList"
         stripe
         style="width: 100%"
         :empty-text="loading ? '加载中...' : '暂无服装数据'"
@@ -153,16 +143,14 @@
             </el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </AdminTable>
 
       <!-- 分页 -->
-      <div class="pagination" v-if="filteredClothingList.length > 0">
-        <el-pagination
+      <div class="pagination" v-if="total > 0">
+        <AdminPagination
           v-model:current-page="currentPage"
           v-model:page-size="pageSize"
-          :page-sizes="getPageSizeOptions('standard')"
           :total="total"
-          layout="total, sizes, prev, pager, next, jumper"
           @size-change="handleSizeChange"
           @current-change="handleCurrentChange"
         />
@@ -175,6 +163,7 @@
       :title="dialogTitle"
       :close-on-click-modal="false"
       confirm-text="确定"
+      width="min(840px,94vw)"
       :confirm-loading="submitting"
       @confirm="handleSubmit"
     >
@@ -408,10 +397,7 @@
     </ModernDialog>
 
     <!-- 统计信息对话框 -->
-    <ModernDialog v-model="statsDialogVisible" title="库存统计">
-      <template #footer>
-        <div></div>
-      </template>
+    <ModernDialog v-model="statsDialogVisible" title="库存统计" hide-footer>
       <el-descriptions :column="2" border v-if="statsData">
         <el-descriptions-item label="总商品数">
           {{ statsData.totalItems }}
@@ -510,6 +496,9 @@
 </template>
 
 <script setup>
+import { useListLoader } from '@/composables/useListLoader'
+import AdminPagination from '@/components/AdminPagination.vue'
+import AdminTable from '@/components/AdminTable.vue'
 import { ref, computed, onMounted, nextTick } from 'vue'
 import {
   createClothing,
@@ -521,7 +510,8 @@ import {
   bindPage,
   getBoundPage
 } from '@/api/clothing'
-import { getPageList } from '@/api/page'
+import { loadLibrary } from '@/api/studio'
+import AdminSearch from '@/components/AdminSearch.vue'
 import FileUpload from '@/components/FileUpload.vue'
 import { getFullPageUrl } from '@/utils/pageUtils'
 
@@ -541,7 +531,6 @@ import {
   extractImageUrlFromFile,
   isValidUploadResponse
 } from '@/utils/uploadHelper'
-import { getPageSizeOptions } from '@/config/pagination'
 
 // 响应式数据
 const clothingList = ref([])
@@ -685,19 +674,6 @@ const restockFormRules = {
   ]
 }
 
-// 计算属性：过滤后的服装列表
-const filteredClothingList = computed(() => {
-  let filtered = clothingList.value
-
-  // 搜索过滤
-  if (searchKeyword.value) {
-    const keyword = searchKeyword.value.toLowerCase()
-    filtered = filtered.filter(item => item.itemNumber?.toLowerCase().includes(keyword))
-  }
-
-  return filtered
-})
-
 // 从行数据中获取图片列表（支持逗号分隔）
 const getImageListFromRow = row => {
   if (!row.imageUrl) return []
@@ -749,34 +725,19 @@ const getBoundPageName = row => {
 }
 
 // 加载服装列表
-const loadClothingList = async () => {
-  loading.value = true
-  try {
-    const response = await findClothing({
-      page: currentPage.value,
-      limit: pageSize.value
-    })
-    if (response.code === 200 && response.data) {
-      clothingList.value = response.data.list || response.data || []
-      total.value = response.data.pagination?.total || response.data.length || 0
-    } else {
-      ElMessage.error(response.message || '获取服装列表失败')
-      clothingList.value = []
-      total.value = 0
-    }
-  } catch (error) {
-    console.error('加载服装列表失败:', error)
-    ElMessage.error(error.message || '加载服装列表失败')
-    clothingList.value = []
-    total.value = 0
-  } finally {
-    loading.value = false
-  }
-}
+const loadClothingList = useListLoader(loading, () => findClothing({
+  keyword: searchKeyword.value.trim(),
+  page: currentPage.value,
+  limit: pageSize.value
+}), data => {
+  clothingList.value = data.list || []
+  total.value = data.pagination.total
+})
 
 // 搜索处理
 const handleSearch = () => {
   currentPage.value = 1
+  loadClothingList()
 }
 
 // 创建服装
@@ -953,7 +914,8 @@ const handleDelete = async row => {
       `确定要删除货号为 "${row.itemNumber}" 的服装吗？此操作不可恢复！`,
       '确认删除',
       {
-        confirmButtonText: '确定',
+        confirmButtonText: '删除',
+        confirmButtonClass: 'el-button--danger',
         cancelButtonText: '取消',
         type: 'warning'
       }
@@ -1056,13 +1018,7 @@ const loadPageListForSelect = async () => {
   }
   pageListLoading.value = true
   try {
-    const response = await getPageList({
-      page: 1,
-      limit: 1000 // 加载所有页面
-    })
-    if (response.code === 200 && response.data) {
-      availablePages.value = response.data.list || []
-    }
+    availablePages.value = await loadLibrary('/pages', { summary: true })
   } catch (error) {
     console.error('加载页面列表失败:', error)
   } finally {

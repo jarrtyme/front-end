@@ -23,7 +23,7 @@
               <el-icon><Search /></el-icon>
             </template>
           </el-input>
-          <el-table
+          <AdminTable
             v-loading="userLoading"
             :data="filteredUsers"
             class="user-table"
@@ -41,7 +41,7 @@
                 </el-tag>
               </template>
             </el-table-column>
-          </el-table>
+          </AdminTable>
         </el-card>
       </el-col>
 
@@ -254,12 +254,13 @@
 </template>
 
 <script setup>
+import AdminTable from '@/components/AdminTable.vue'
 import { ref, computed, onMounted, reactive, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, ArrowDown } from '@element-plus/icons-vue'
 import { isEqual } from 'lodash-es'
-import { getUserList } from '@/api/user'
+import { loadLibrary } from '@/api/studio'
 import { getRoleTagType, getRoleLabel, isSuperAdmin } from '@/config/role'
 import {
   getAllMenuItems,
@@ -376,10 +377,7 @@ const formatDate = value => {
 const loadUsers = async () => {
   try {
     userLoading.value = true
-    const response = await getUserList({ page: 1, limit: 200 })
-    if (response.code === 200 && response.data) {
-      userList.value = response.data.users
-    }
+    userList.value = await loadLibrary('/users')
   } catch (error) {
     console.error('加载用户列表失败:', error)
     ElMessage.error(error.message || '加载用户失败')
@@ -625,6 +623,7 @@ const handleTemplateSubmit = async () => {
 const confirmDeleteTemplate = template => {
   ElMessageBox.confirm(`确定删除模板「${template.name}」吗？`, '提示', {
     confirmButtonText: '删除',
+    confirmButtonClass: 'el-button--danger',
     cancelButtonText: '取消',
     type: 'warning'
   })
@@ -795,6 +794,8 @@ watch(
 
     .group-header {
       display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
       justify-content: space-between;
       align-items: center;
       margin-bottom: 10px;
@@ -813,6 +814,7 @@ watch(
 
       .group-tools {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 6px;
       }
@@ -869,6 +871,10 @@ watch(
 
     .template-actions {
       display: flex;
+      flex-wrap: wrap;
+
+      .el-button { margin: 0; }
+      .el-dropdown-link { white-space: nowrap; }
       gap: 8px;
       align-items: center;
     }
