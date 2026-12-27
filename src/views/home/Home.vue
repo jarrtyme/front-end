@@ -57,6 +57,11 @@ const loading = ref(false)
 // 使用 composable 获取组件过滤器和工具函数
 const { headerComponents, footerComponents, contentComponents } = usePageComponents(componentsList)
 
+// 兼容旧站点默认品牌名；自定义站点名称保持不变。
+const brandName = value => typeof value === 'string'
+  ? value.replace(/^ootd(?=$|\s测试环境$|\sRebellion$|\sdiary$)/i, 'wulalaluo')
+  : value
+
 // 加载页面组件数据
 const loadPageComponents = async pageId => {
   if (!pageId) {
@@ -75,12 +80,13 @@ const loadPageComponents = async pageId => {
     if (number !== requestNumber) return
     if (response && response.code === 200 && response.data) {
       const { site, name } = response.data
-      navigation.value = response.data.navigation
+      const nav = response.data.navigation
+      navigation.value = nav ? { ...nav, name: brandName(nav.name) } : null
       if (navigation.value) {
-        document.title = name === navigation.value.name ? name : name + ' · ' + navigation.value.name
+        document.title = name === 'home' || name === nav.name ? navigation.value.name : name + ' · ' + navigation.value.name
         window.scrollTo(0, 0)
       }
-      if (!navigation.value && site?.siteName) document.title = name === 'home' ? site.siteName : name + ' · ' + site.siteName
+      if (!navigation.value && site?.siteName) document.title = name === 'home' ? brandName(site.siteName) : name + ' · ' + brandName(site.siteName)
       componentsList.value = (response.data.componentIds || []).map(component => ({
         ...component,
         _id: component._id?.toString() || component._id,
