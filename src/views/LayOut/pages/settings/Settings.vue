@@ -61,7 +61,7 @@
 
         <el-tab-pane label="关于系统" name="about">
           <el-descriptions :column="1" border>
-            <el-descriptions-item label="系统名称">我的站点</el-descriptions-item>
+            <el-descriptions-item label="系统名称">wulalaluo</el-descriptions-item>
             <el-descriptions-item label="版本号">v1.0.0</el-descriptions-item>
             <el-descriptions-item label="开发框架">Vue 3 + Element Plus</el-descriptions-item>
             <el-descriptions-item label="构建工具">Vite</el-descriptions-item>
