@@ -95,7 +95,7 @@ p {
 .cover::before {
   content: '';
   z-index: 1;
-  background: linear-gradient(180deg, #0009, #0003 42%, transparent 70%);
+  background: linear-gradient(180deg, #000b 0%, #0008 28%, #0003 52%, transparent 76%);
 }
 .cover .copy {
   z-index: 2;
@@ -104,6 +104,13 @@ p {
 }
 .cover h2 { font-size: clamp(36px, 4.7cqw, 76px); }
 .cover p { font-weight: 500; }
+.cover .copy :is(h2, p),
+.cover .copy :deep(:is(h2, p) *) {
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  background-image: none !important;
+  text-shadow: 0 2px 16px #0008;
+}
 .metrics { padding: clamp(18px, 4cqw, 64px) 6%; }
 .metrics {
   display: grid;
